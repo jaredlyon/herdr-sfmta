@@ -183,7 +183,6 @@
       "x": 126,
       "y": 5,
       "stage": "far",
-      "tip": "Golden Gate Bridge",
       "minW": 900
     },
     {
@@ -192,7 +191,6 @@
       "x": 322,
       "y": 31,
       "stage": "far",
-      "tip": "ARF! ARF!",
       "minW": 900
     },
     {
@@ -201,7 +199,6 @@
       "x": 126,
       "y": 7,
       "stage": "far",
-      "tip": "Bay Bridge",
       "minW": 900
     },
     {
@@ -210,7 +207,6 @@
       "x": 368,
       "y": 1,
       "stage": "far",
-      "tip": "Sutro Tower",
       "minW": 1100
     },
     {
@@ -219,7 +215,6 @@
       "x": 322,
       "y": 9,
       "stage": "far",
-      "tip": "Coit Tower",
       "minW": 1100
     },
     {
@@ -227,16 +222,14 @@
       "anchor": "center",
       "x": -168,
       "y": 1,
-      "stage": "far",
-      "tip": "Transamerica Pyramid"
+      "stage": "far"
     },
     {
       "sprite": "salesforce",
       "anchor": "center",
       "x": 142,
       "y": 0,
-      "stage": "far",
-      "tip": "Salesforce Tower"
+      "stage": "far"
     },
     {
       "frames": [
@@ -286,8 +279,7 @@
       "anchor": "left",
       "x": 200,
       "y": 45,
-      "stage": "back",
-      "tip": "Sourdough, fresh daily"
+      "stage": "back"
     },
     {
       "sprite": "lunar",
@@ -361,8 +353,7 @@
       "anchor": "left",
       "x": 278,
       "y": 64,
-      "stage": "back",
-      "tip": "The wild parrots of Telegraph Hill"
+      "stage": "back"
     },
     {
       "sprite": "tree.plain",
@@ -383,8 +374,7 @@
       "anchor": "left",
       "x": 244,
       "y": 71,
-      "stage": "back",
-      "tip": "Waymo"
+      "stage": "back"
     },
     {
       "sprite": "barn-cable",
@@ -427,8 +417,7 @@
       "anchor": "left",
       "x": 131,
       "y": 21,
-      "stage": "back",
-      "tip": "Dispatcher Jared"
+      "stage": "back"
     },
     {
       "sprite": "bulkhead",
@@ -450,8 +439,7 @@
       "anchor": "center",
       "x": -136,
       "y": 45,
-      "stage": "back",
-      "tip": "Ferry Building"
+      "stage": "back"
     },
     {
       "sprite": "ferry-wing",
@@ -459,8 +447,7 @@
       "x": 9,
       "y": 45,
       "stage": "back",
-      "flip": true,
-      "tip": "Ferry Building"
+      "flip": true
     },
     {
       "sprite": "canopy",
@@ -482,8 +469,7 @@
       "anchor": "center",
       "x": -8,
       "y": 0,
-      "stage": "back",
-      "tip": "Ferry Building"
+      "stage": "back"
     },
     {
       "sprite": "subway-wing",

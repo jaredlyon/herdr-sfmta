@@ -1002,20 +1002,20 @@ def scene():
     far += [it(f"cloud.{f}", a, x, y, "far", show=f"cloud:{n + 1}") for n, (f, a, x, y) in enumerate(clouds)]
     far += [it("jets", "center", 170, 1, "far", show="season:fleetweek")]
     far += [it("skyline-tile", "tile", 0, HORIZON - h("skyline-tile"), "far")]
-    far += [it("goldengate", "left", 126, HORIZON - h("goldengate"), "far", tip="Golden Gate Bridge", minW=900),
-            it("sealions", "left", 322, HORIZON - h("sealions"), "far", tip="ARF! ARF!", minW=900),
-            it("baybridge", "right", 126, HORIZON - h("baybridge"), "far", tip="Bay Bridge", minW=900),
-            it("sutro", "left", 368, HORIZON - h("sutro"), "far", tip="Sutro Tower", minW=1100),
-            it("coit", "right", 322, HORIZON - h("coit"), "far", tip="Coit Tower", minW=1100),
-            it("transamerica", "center", -168, HORIZON - h("transamerica"), "far", tip="Transamerica Pyramid"),
-            it("salesforce", "center", 142, HORIZON - h("salesforce"), "far", tip="Salesforce Tower")]
+    far += [it("goldengate", "left", 126, HORIZON - h("goldengate"), "far", minW=900),
+            it("sealions", "left", 322, HORIZON - h("sealions"), "far", minW=900),
+            it("baybridge", "right", 126, HORIZON - h("baybridge"), "far", minW=900),
+            it("sutro", "left", 368, HORIZON - h("sutro"), "far", minW=1100),
+            it("coit", "right", 322, HORIZON - h("coit"), "far", minW=1100),
+            it("transamerica", "center", -168, HORIZON - h("transamerica"), "far"),
+            it("salesforce", "center", 142, HORIZON - h("salesforce"), "far")]
     for color, x, y in (("red", -112, -3), ("gold", 48, 3), ("blue", 186, -6)):
         far += [{"frames": [f"firework.{color}-a", f"firework.{color}-b"], "anchor": "center", "x": x, "y": y, "stage": "far",
                  "show": "party", "frameMs": 450}]
 
     under = RAIL[0] + 5                                              # first row below the viaduct deck
     back += [it("rowhouses", "tile", 0, under, "back"),
-             it("bakery", "left", 200, under, "back", tip="Sourdough, fresh daily"),
+             it("bakery", "left", 200, under, "back"),
              it("lunar", "tile", 0, under, "back", show="season:lunar"),
              it("stringlights", "tile", 0, under, "back", show="season:winter"),
              it("banner-newyear", "left", 250, under + 2, "back", show="season:newyear"),
@@ -1025,24 +1025,24 @@ def scene():
              it("ground", "tile", 0, RAIL[1] + 3, "back"),
              it("tunnel", "tile", 0, RAIL[2] - 29, "back")]
     back += [it("tree.plain", "left", 146, on("tree.plain", 1), "back"),
-             it("tree.parrots", "left", 278, on("tree.parrots", 1), "back", tip="The wild parrots of Telegraph Hill"),
+             it("tree.parrots", "left", 278, on("tree.parrots", 1), "back"),
              it("tree.plain", "right", 150, on("tree.plain", 1), "back"),
              it("tree.plain", "right", 262, on("tree.plain", 1), "back"),
-             it("waymo", "left", 244, on("waymo", 1), "back", tip="Waymo")]
+             it("waymo", "left", 244, on("waymo", 1), "back")]
     back += [it("barn-cable", "left", 0, under, "back"),
              it("barn-streetcar", "right", 0, under, "back"),
              it("shed", "left", 2, on("shed", 0), "back"),
              it("shed", "right", 2, on("shed", 0), "back", flip=True),
              it("cabin", "left", 126, on("cabin", 0), "back"),
-             it("dispatcher", "left", 131, on("cabin", 0) + 5, "back", tip="Dispatcher Jared"),
+             it("dispatcher", "left", 131, on("cabin", 0) + 5, "back"),
              it("bulkhead", "left", 0, RAIL[2] - h("bulkhead"), "back"),
              it("bulkhead", "right", 0, RAIL[2] - h("bulkhead"), "back", flip=True)]
     wing = -8 - w("ferry-wing")                                      # wings butt against the 17 px tower
-    back += [it("ferry-wing", "center", wing, under, "back", tip="Ferry Building"),
-             it("ferry-wing", "center", 9, under, "back", flip=True, tip="Ferry Building"),
+    back += [it("ferry-wing", "center", wing, under, "back"),
+             it("ferry-wing", "center", 9, under, "back", flip=True),
              it("canopy", "center", wing, on("canopy", 0), "back"),
              it("canopy", "center", 9, on("canopy", 0), "back", flip=True),
-             it("ferry-tower", "center", -8, 0, "back", tip="Ferry Building"),
+             it("ferry-tower", "center", -8, 0, "back"),
              it("subway-wing", "center", -w("subway-wing"), RAIL[2] - h("subway-wing"), "back"),
              it("subway-wing", "center", 0, RAIL[2] - h("subway-wing"), "back", flip=True)]
     back += [it("pumpkins", "center", -90, RAIL[0] - 4 - h("pumpkins"), "back", show="season:halloween"),

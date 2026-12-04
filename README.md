@@ -4,8 +4,36 @@ A San Francisco railway for the strip at the top of herdr-app. Each agent is a t
 (elevated, street, subway; one line per tab), and where a train sits shows its state: dark in the yard is idle,
 moving is working, stopped at a red signal is blocked, doors open at the Ferry Building is done.
 
-**Status:** the art and its build pipeline are done. The mod's code (layout, world, sky, drawing) is not written yet,
-so there is nothing to install.
+Click a train (or its row on a departure board) to focus that agent's pane; click Coconut, the stationmaster, to
+focus whoever has waited longest. Hover a train for its status, task and branch. A cable-car bell rings when an
+agent finishes. The sky follows the real time of day in San Francisco and the weather is the latest report from SFO.
+
+## Install
+
+```bash
+python tools/build.py && npm test
+H=~/.config/herdr-app
+mkdir -p $H/mods/herdr-sfmta && rm -rf $H/mods/herdr-sfmta/art
+cp mods/herdr-sfmta/*.js mods/herdr-sfmta/mod.json mods/herdr-sfmta/bell.mp3 $H/mods/herdr-sfmta/
+[ -e $H/mods/herdr-sfmta/config.json ] || cp mods/herdr-sfmta/config.json $H/mods/herdr-sfmta/
+cp -r mods/herdr-sfmta/art $H/mods/herdr-sfmta/
+cp layouts/herdr-sfmta.json $H/layouts/
+herdr-app check $H/mods/herdr-sfmta
+herdr-app do layout.switch --name herdr-sfmta
+```
+
+The layout's `sfmta` block takes props: `{}` shows your agents, `{"demo": true}` plays a two-minute scripted demo,
+and `{"demo": "still"}` shows an all-idle scene.
+
+## Config (`mods/herdr-sfmta/config.json`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `deviceScale` | `1.5` | device pixels per logical pixel on this machine's display (1.5 on the tower, 2 on a Retina Mac) |
+| `sounds` | `true` | ring the bell when an agent finishes |
+| `weather` | `true` | fetch real weather; `false` draws clear skies |
+
+This mod calls api.weather.gov every 10 minutes (San Francisco weather); set `weather` to false to turn that off.
 
 ## Art pipeline
 
@@ -24,7 +52,7 @@ python tools/bell.py                              # synthesizes mods/herdr-sfmta
   `--party`, `--cloud`, `--fog`, `--low`, `--rain` (each 0 to 1), `--width` (strip width in art pixels).
 
 `docs/preview.png`, `preview-dusk.png` and `preview-night.png` show the scene with sample trains. The tags, signs and
-departure-board text in them are stand-ins for what the mod will draw.
+departure-board text in them are stand-ins for what the mod draws.
 
 ## Sheets (`assets/sprites.json`)
 
@@ -48,6 +76,5 @@ Coordinates are art pixels in a scene 125 tall. `lines[i].railY` is the first ro
 | `x`, `y` | position |
 | `stage` | `far` (behind the sky weather), `back` (behind the trains), `fore` (in front of them) |
 | `flip` | use the mirrored copy |
-| `tip` | tooltip text |
 | `minW` | hidden when the strip is narrower than this |
 | `show` | `party`, `season:<name>`, or `cloud:<n>` (shown when cloud cover in sixths is at least n) |
