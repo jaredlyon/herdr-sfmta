@@ -1,0 +1,596 @@
+{
+  "h": 125,
+  "lines": [
+    {
+      "railY": 40
+    },
+    {
+      "railY": 84
+    },
+    {
+      "railY": 122
+    }
+  ],
+  "trains": [
+    [
+      "bart-classic",
+      "bart-new"
+    ],
+    [
+      "cablecar",
+      "fline"
+    ],
+    [
+      "muni-red",
+      "muni-orange"
+    ]
+  ],
+  "center": {
+    "tower": 8,
+    "clock": {
+      "x": -6,
+      "y": 8
+    },
+    "coconut": {
+      "x": 6,
+      "y": 70
+    },
+    "boards": [
+      {
+        "x": -134,
+        "y": 45,
+        "w": 60,
+        "h": 15
+      },
+      {
+        "x": 75,
+        "y": 45,
+        "w": 60,
+        "h": 15
+      }
+    ],
+    "signs": [
+      {
+        "x": -30,
+        "y": 24
+      },
+      {
+        "x": -30,
+        "y": 47
+      },
+      {
+        "x": -30,
+        "y": 102
+      }
+    ]
+  },
+  "sky": {
+    "horizon": 41,
+    "sunArc": 30,
+    "fogY": 12,
+    "lowY": 0,
+    "rainBottom": 87,
+    "bands": {
+      "night": [
+        "#0b1026",
+        "#101a3a",
+        "#16224a",
+        "#1c2a5a",
+        "#243466",
+        "#2c3d70"
+      ],
+      "dawn": [
+        "#2a2f5e",
+        "#4a3f78",
+        "#8a5a8a",
+        "#d07f7a",
+        "#f2a56c",
+        "#f9d28a"
+      ],
+      "day": [
+        "#3f8fd8",
+        "#56a3e4",
+        "#6fb6ec",
+        "#8cc8f2",
+        "#a9d8f6",
+        "#c6e6f9"
+      ],
+      "golden": [
+        "#4f7fc0",
+        "#7f8fc8",
+        "#c79aa8",
+        "#f0a070",
+        "#f7b860",
+        "#fbd98a"
+      ],
+      "dusk": [
+        "#1b1f3b",
+        "#2a2a55",
+        "#4a3468",
+        "#84466f",
+        "#c9645f",
+        "#f0955a"
+      ]
+    }
+  },
+  "items": [
+    {
+      "sprite": "cloud.a",
+      "anchor": "left",
+      "x": 180,
+      "y": 4,
+      "stage": "far",
+      "show": "cloud:1"
+    },
+    {
+      "sprite": "cloud.b",
+      "anchor": "right",
+      "x": 230,
+      "y": 7,
+      "stage": "far",
+      "show": "cloud:2"
+    },
+    {
+      "sprite": "cloud.c",
+      "anchor": "center",
+      "x": -270,
+      "y": 2,
+      "stage": "far",
+      "show": "cloud:3"
+    },
+    {
+      "sprite": "cloud.a",
+      "anchor": "center",
+      "x": 150,
+      "y": 9,
+      "stage": "far",
+      "show": "cloud:4"
+    },
+    {
+      "sprite": "cloud.b",
+      "anchor": "left",
+      "x": 430,
+      "y": 1,
+      "stage": "far",
+      "show": "cloud:5"
+    },
+    {
+      "sprite": "cloud.c",
+      "anchor": "right",
+      "x": 60,
+      "y": 3,
+      "stage": "far",
+      "show": "cloud:6"
+    },
+    {
+      "sprite": "jets",
+      "anchor": "center",
+      "x": 170,
+      "y": 1,
+      "stage": "far",
+      "show": "season:fleetweek"
+    },
+    {
+      "sprite": "skyline-tile",
+      "anchor": "tile",
+      "x": 0,
+      "y": 13,
+      "stage": "far"
+    },
+    {
+      "sprite": "goldengate",
+      "anchor": "left",
+      "x": 126,
+      "y": 5,
+      "stage": "far",
+      "tip": "Golden Gate Bridge",
+      "minW": 900
+    },
+    {
+      "sprite": "sealions",
+      "anchor": "left",
+      "x": 322,
+      "y": 31,
+      "stage": "far",
+      "tip": "ARF! ARF!",
+      "minW": 900
+    },
+    {
+      "sprite": "baybridge",
+      "anchor": "right",
+      "x": 126,
+      "y": 7,
+      "stage": "far",
+      "tip": "Bay Bridge",
+      "minW": 900
+    },
+    {
+      "sprite": "sutro",
+      "anchor": "left",
+      "x": 368,
+      "y": 1,
+      "stage": "far",
+      "tip": "Sutro Tower",
+      "minW": 1100
+    },
+    {
+      "sprite": "coit",
+      "anchor": "right",
+      "x": 322,
+      "y": 9,
+      "stage": "far",
+      "tip": "Coit Tower",
+      "minW": 1100
+    },
+    {
+      "sprite": "transamerica",
+      "anchor": "center",
+      "x": -168,
+      "y": 1,
+      "stage": "far",
+      "tip": "Transamerica Pyramid"
+    },
+    {
+      "sprite": "salesforce",
+      "anchor": "center",
+      "x": 142,
+      "y": 0,
+      "stage": "far",
+      "tip": "Salesforce Tower"
+    },
+    {
+      "frames": [
+        "firework.red-a",
+        "firework.red-b"
+      ],
+      "anchor": "center",
+      "x": -112,
+      "y": -3,
+      "stage": "far",
+      "show": "party",
+      "frameMs": 450
+    },
+    {
+      "frames": [
+        "firework.gold-a",
+        "firework.gold-b"
+      ],
+      "anchor": "center",
+      "x": 48,
+      "y": 3,
+      "stage": "far",
+      "show": "party",
+      "frameMs": 450
+    },
+    {
+      "frames": [
+        "firework.blue-a",
+        "firework.blue-b"
+      ],
+      "anchor": "center",
+      "x": 186,
+      "y": -6,
+      "stage": "far",
+      "show": "party",
+      "frameMs": 450
+    },
+    {
+      "sprite": "rowhouses",
+      "anchor": "tile",
+      "x": 0,
+      "y": 45,
+      "stage": "back"
+    },
+    {
+      "sprite": "bakery",
+      "anchor": "left",
+      "x": 200,
+      "y": 45,
+      "stage": "back",
+      "tip": "Sourdough, fresh daily"
+    },
+    {
+      "sprite": "lunar",
+      "anchor": "tile",
+      "x": 0,
+      "y": 45,
+      "stage": "back",
+      "show": "season:lunar"
+    },
+    {
+      "sprite": "stringlights",
+      "anchor": "tile",
+      "x": 0,
+      "y": 45,
+      "stage": "back",
+      "show": "season:winter"
+    },
+    {
+      "sprite": "banner-newyear",
+      "anchor": "left",
+      "x": 250,
+      "y": 47,
+      "stage": "back",
+      "show": "season:newyear"
+    },
+    {
+      "sprite": "banner-newyear",
+      "anchor": "right",
+      "x": 250,
+      "y": 47,
+      "stage": "back",
+      "show": "season:newyear"
+    },
+    {
+      "sprite": "viaduct",
+      "anchor": "tile",
+      "x": 0,
+      "y": 40,
+      "stage": "back"
+    },
+    {
+      "sprite": "street",
+      "anchor": "tile",
+      "x": 0,
+      "y": 84,
+      "stage": "back"
+    },
+    {
+      "sprite": "ground",
+      "anchor": "tile",
+      "x": 0,
+      "y": 87,
+      "stage": "back"
+    },
+    {
+      "sprite": "tunnel",
+      "anchor": "tile",
+      "x": 0,
+      "y": 93,
+      "stage": "back"
+    },
+    {
+      "sprite": "tree.plain",
+      "anchor": "left",
+      "x": 146,
+      "y": 64,
+      "stage": "back"
+    },
+    {
+      "sprite": "tree.parrots",
+      "anchor": "left",
+      "x": 278,
+      "y": 64,
+      "stage": "back",
+      "tip": "The wild parrots of Telegraph Hill"
+    },
+    {
+      "sprite": "tree.plain",
+      "anchor": "right",
+      "x": 150,
+      "y": 64,
+      "stage": "back"
+    },
+    {
+      "sprite": "tree.plain",
+      "anchor": "right",
+      "x": 262,
+      "y": 64,
+      "stage": "back"
+    },
+    {
+      "sprite": "waymo",
+      "anchor": "left",
+      "x": 244,
+      "y": 71,
+      "stage": "back",
+      "tip": "Waymo"
+    },
+    {
+      "sprite": "barn-cable",
+      "anchor": "left",
+      "x": 0,
+      "y": 45,
+      "stage": "back"
+    },
+    {
+      "sprite": "barn-streetcar",
+      "anchor": "right",
+      "x": 0,
+      "y": 45,
+      "stage": "back"
+    },
+    {
+      "sprite": "shed",
+      "anchor": "left",
+      "x": 2,
+      "y": 14,
+      "stage": "back"
+    },
+    {
+      "sprite": "shed",
+      "anchor": "right",
+      "x": 2,
+      "y": 14,
+      "stage": "back",
+      "flip": true
+    },
+    {
+      "sprite": "cabin",
+      "anchor": "left",
+      "x": 126,
+      "y": 16,
+      "stage": "back"
+    },
+    {
+      "sprite": "dispatcher",
+      "anchor": "left",
+      "x": 131,
+      "y": 21,
+      "stage": "back",
+      "tip": "Dispatcher Jared"
+    },
+    {
+      "sprite": "bulkhead",
+      "anchor": "left",
+      "x": 0,
+      "y": 93,
+      "stage": "back"
+    },
+    {
+      "sprite": "bulkhead",
+      "anchor": "right",
+      "x": 0,
+      "y": 93,
+      "stage": "back",
+      "flip": true
+    },
+    {
+      "sprite": "ferry-wing",
+      "anchor": "center",
+      "x": -136,
+      "y": 45,
+      "stage": "back",
+      "tip": "Ferry Building"
+    },
+    {
+      "sprite": "ferry-wing",
+      "anchor": "center",
+      "x": 9,
+      "y": 45,
+      "stage": "back",
+      "flip": true,
+      "tip": "Ferry Building"
+    },
+    {
+      "sprite": "canopy",
+      "anchor": "center",
+      "x": -136,
+      "y": 14,
+      "stage": "back"
+    },
+    {
+      "sprite": "canopy",
+      "anchor": "center",
+      "x": 9,
+      "y": 14,
+      "stage": "back",
+      "flip": true
+    },
+    {
+      "sprite": "ferry-tower",
+      "anchor": "center",
+      "x": -8,
+      "y": 0,
+      "stage": "back",
+      "tip": "Ferry Building"
+    },
+    {
+      "sprite": "subway-wing",
+      "anchor": "center",
+      "x": -136,
+      "y": 93,
+      "stage": "back"
+    },
+    {
+      "sprite": "subway-wing",
+      "anchor": "center",
+      "x": 0,
+      "y": 93,
+      "stage": "back",
+      "flip": true
+    },
+    {
+      "sprite": "pumpkins",
+      "anchor": "center",
+      "x": -90,
+      "y": 29,
+      "stage": "back",
+      "show": "season:halloween"
+    },
+    {
+      "sprite": "pumpkins",
+      "anchor": "center",
+      "x": 60,
+      "y": 29,
+      "stage": "back",
+      "show": "season:halloween"
+    },
+    {
+      "sprite": "pumpkins",
+      "anchor": "center",
+      "x": -60,
+      "y": 110,
+      "stage": "back",
+      "show": "season:halloween"
+    },
+    {
+      "sprite": "xmas-tree",
+      "anchor": "center",
+      "x": -22,
+      "y": 63,
+      "stage": "back",
+      "show": "season:winter"
+    },
+    {
+      "sprite": "lamp",
+      "anchor": "left",
+      "x": 136,
+      "y": 67,
+      "stage": "fore"
+    },
+    {
+      "sprite": "pride-flag",
+      "anchor": "left",
+      "x": 139,
+      "y": 70,
+      "stage": "fore",
+      "show": "season:pride"
+    },
+    {
+      "sprite": "lamp",
+      "anchor": "left",
+      "x": 338,
+      "y": 67,
+      "stage": "fore"
+    },
+    {
+      "sprite": "pride-flag",
+      "anchor": "left",
+      "x": 341,
+      "y": 70,
+      "stage": "fore",
+      "show": "season:pride"
+    },
+    {
+      "sprite": "lamp",
+      "anchor": "right",
+      "x": 136,
+      "y": 67,
+      "stage": "fore"
+    },
+    {
+      "sprite": "pride-flag",
+      "anchor": "right",
+      "x": 131,
+      "y": 70,
+      "stage": "fore",
+      "show": "season:pride"
+    },
+    {
+      "sprite": "lamp",
+      "anchor": "right",
+      "x": 338,
+      "y": 67,
+      "stage": "fore"
+    },
+    {
+      "sprite": "pride-flag",
+      "anchor": "right",
+      "x": 333,
+      "y": 70,
+      "stage": "fore",
+      "show": "season:pride"
+    }
+  ]
+}

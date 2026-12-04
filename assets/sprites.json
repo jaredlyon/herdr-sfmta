@@ -1,0 +1,493 @@
+{
+  "scale": 6,
+  "phases": {
+    "day": {
+      "mul": [
+        1,
+        1,
+        1
+      ],
+      "tint": "#000000",
+      "k": 0
+    },
+    "golden": {
+      "mul": [
+        1,
+        0.93,
+        0.82
+      ],
+      "tint": "#ffb060",
+      "k": 0.12
+    },
+    "dusk": {
+      "mul": [
+        0.72,
+        0.66,
+        0.86
+      ],
+      "tint": "#3a2a66",
+      "k": 0.25
+    },
+    "night": {
+      "mul": [
+        0.42,
+        0.46,
+        0.68
+      ],
+      "tint": "#0b1030",
+      "k": 0.3
+    },
+    "dawn": {
+      "mul": [
+        0.8,
+        0.74,
+        0.88
+      ],
+      "tint": "#c98aa0",
+      "k": 0.15
+    }
+  },
+  "glow": [
+    "#ffeaa8",
+    "#fff7d6",
+    "#ffe36b",
+    "#ff4b3e",
+    "#4be07a",
+    "#6fb6ff",
+    "#ffd27a",
+    "#fff3c4"
+  ],
+  "swap": {
+    "#ffe9a6": {
+      "day": "#5b7fa8",
+      "golden": "#ffd08a"
+    },
+    "#ffe9b0": {
+      "day": "#e8ecf2",
+      "golden": "#e8ecf2"
+    },
+    "#fff3b0": {
+      "day": "#aab3c2",
+      "golden": "#aab3c2"
+    }
+  },
+  "sheets": {
+    "bart-classic": {
+      "file": "bart-classic.png",
+      "w": 108,
+      "h": 22,
+      "frames": [
+        "dark",
+        "lit",
+        "open"
+      ],
+      "phased": true,
+      "flip": true
+    },
+    "bart-new": {
+      "file": "bart-new.png",
+      "w": 108,
+      "h": 22,
+      "frames": [
+        "dark",
+        "lit",
+        "open"
+      ],
+      "phased": true,
+      "flip": true
+    },
+    "cablecar": {
+      "file": "cablecar.png",
+      "w": 60,
+      "h": 23,
+      "frames": [
+        "dark",
+        "lit",
+        "open"
+      ],
+      "phased": true,
+      "flip": true
+    },
+    "fline": {
+      "file": "fline.png",
+      "w": 86,
+      "h": 25,
+      "frames": [
+        "dark",
+        "lit",
+        "open"
+      ],
+      "phased": true,
+      "flip": true
+    },
+    "muni-red": {
+      "file": "muni-red.png",
+      "w": 108,
+      "h": 27,
+      "frames": [
+        "dark",
+        "lit",
+        "open"
+      ],
+      "phased": true,
+      "flip": true
+    },
+    "muni-orange": {
+      "file": "muni-orange.png",
+      "w": 108,
+      "h": 27,
+      "frames": [
+        "dark",
+        "lit",
+        "open"
+      ],
+      "phased": true,
+      "flip": true
+    },
+    "balloon": {
+      "file": "balloon.png",
+      "w": 13,
+      "h": 13,
+      "frames": [
+        "alert",
+        "parcel"
+      ]
+    },
+    "signal": {
+      "file": "signal.png",
+      "w": 5,
+      "h": 21,
+      "frames": [
+        "green",
+        "red",
+        "glow"
+      ]
+    },
+    "coconut": {
+      "file": "coconut.png",
+      "w": 21,
+      "h": 14,
+      "frames": [
+        "nap",
+        "sit",
+        "flag"
+      ]
+    },
+    "dispatcher": {
+      "file": "dispatcher.png",
+      "w": 9,
+      "h": 8
+    },
+    "clock-h": {
+      "file": "clock-h.png",
+      "w": 13,
+      "h": 13,
+      "frames": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11"
+      ]
+    },
+    "clock-m": {
+      "file": "clock-m.png",
+      "w": 13,
+      "h": 13,
+      "frames": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11"
+      ]
+    },
+    "sun": {
+      "file": "sun.png",
+      "w": 15,
+      "h": 15
+    },
+    "moon": {
+      "file": "moon.png",
+      "w": 11,
+      "h": 11,
+      "frames": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    "stars": {
+      "file": "stars.png",
+      "w": 256,
+      "h": 40
+    },
+    "cloud": {
+      "file": "cloud.png",
+      "w": 46,
+      "h": 12,
+      "frames": [
+        "a",
+        "b",
+        "c"
+      ],
+      "phased": true
+    },
+    "fog": {
+      "file": "fog.png",
+      "w": 192,
+      "h": 32,
+      "phased": true
+    },
+    "lowcloud": {
+      "file": "lowcloud.png",
+      "w": 192,
+      "h": 14,
+      "phased": true
+    },
+    "rain": {
+      "file": "rain.png",
+      "w": 128,
+      "h": 64,
+      "frames": [
+        "a",
+        "b"
+      ]
+    },
+    "firework": {
+      "file": "firework.png",
+      "w": 31,
+      "h": 31,
+      "frames": [
+        "red-a",
+        "red-b",
+        "gold-a",
+        "gold-b",
+        "blue-a",
+        "blue-b"
+      ]
+    },
+    "skyline-tile": {
+      "file": "skyline-tile.png",
+      "w": 256,
+      "h": 28,
+      "phased": true
+    },
+    "goldengate": {
+      "file": "goldengate.png",
+      "w": 200,
+      "h": 36,
+      "phased": true
+    },
+    "sealions": {
+      "file": "sealions.png",
+      "w": 36,
+      "h": 10,
+      "phased": true
+    },
+    "baybridge": {
+      "file": "baybridge.png",
+      "w": 200,
+      "h": 34,
+      "phased": true
+    },
+    "transamerica": {
+      "file": "transamerica.png",
+      "w": 23,
+      "h": 40,
+      "phased": true
+    },
+    "salesforce": {
+      "file": "salesforce.png",
+      "w": 16,
+      "h": 41,
+      "phased": true
+    },
+    "coit": {
+      "file": "coit.png",
+      "w": 64,
+      "h": 32,
+      "phased": true
+    },
+    "sutro": {
+      "file": "sutro.png",
+      "w": 48,
+      "h": 40,
+      "phased": true
+    },
+    "jets": {
+      "file": "jets.png",
+      "w": 46,
+      "h": 22
+    },
+    "viaduct": {
+      "file": "viaduct.png",
+      "w": 192,
+      "h": 44,
+      "phased": true
+    },
+    "street": {
+      "file": "street.png",
+      "w": 192,
+      "h": 3,
+      "phased": true
+    },
+    "ground": {
+      "file": "ground.png",
+      "w": 192,
+      "h": 6,
+      "phased": true
+    },
+    "tunnel": {
+      "file": "tunnel.png",
+      "w": 192,
+      "h": 32
+    },
+    "rowhouses": {
+      "file": "rowhouses.png",
+      "w": 200,
+      "h": 39,
+      "phased": true
+    },
+    "bakery": {
+      "file": "bakery.png",
+      "w": 40,
+      "h": 39,
+      "phased": true
+    },
+    "tree": {
+      "file": "tree.png",
+      "w": 18,
+      "h": 20,
+      "frames": [
+        "plain",
+        "parrots"
+      ],
+      "phased": true
+    },
+    "lamp": {
+      "file": "lamp.png",
+      "w": 5,
+      "h": 17,
+      "phased": true
+    },
+    "waymo": {
+      "file": "waymo.png",
+      "w": 26,
+      "h": 13,
+      "phased": true
+    },
+    "ferry-wing": {
+      "file": "ferry-wing.png",
+      "w": 128,
+      "h": 39,
+      "phased": true,
+      "flip": true
+    },
+    "ferry-tower": {
+      "file": "ferry-tower.png",
+      "w": 17,
+      "h": 84,
+      "phased": true
+    },
+    "canopy": {
+      "file": "canopy.png",
+      "w": 128,
+      "h": 26,
+      "phased": true,
+      "flip": true
+    },
+    "subway-wing": {
+      "file": "subway-wing.png",
+      "w": 136,
+      "h": 29,
+      "flip": true
+    },
+    "shed": {
+      "file": "shed.png",
+      "w": 120,
+      "h": 26,
+      "phased": true,
+      "flip": true
+    },
+    "cabin": {
+      "file": "cabin.png",
+      "w": 22,
+      "h": 24,
+      "phased": true
+    },
+    "barn-cable": {
+      "file": "barn-cable.png",
+      "w": 126,
+      "h": 39,
+      "phased": true
+    },
+    "barn-streetcar": {
+      "file": "barn-streetcar.png",
+      "w": 126,
+      "h": 39,
+      "phased": true
+    },
+    "bulkhead": {
+      "file": "bulkhead.png",
+      "w": 6,
+      "h": 29,
+      "flip": true
+    },
+    "lunar": {
+      "file": "lunar.png",
+      "w": 192,
+      "h": 9,
+      "phased": true
+    },
+    "stringlights": {
+      "file": "stringlights.png",
+      "w": 192,
+      "h": 6,
+      "phased": true
+    },
+    "xmas-tree": {
+      "file": "xmas-tree.png",
+      "w": 13,
+      "h": 21,
+      "phased": true
+    },
+    "pride-flag": {
+      "file": "pride-flag.png",
+      "w": 7,
+      "h": 6,
+      "phased": true
+    },
+    "pumpkins": {
+      "file": "pumpkins.png",
+      "w": 19,
+      "h": 7,
+      "phased": true
+    },
+    "banner-newyear": {
+      "file": "banner-newyear.png",
+      "w": 61,
+      "h": 9,
+      "phased": true
+    }
+  }
+}

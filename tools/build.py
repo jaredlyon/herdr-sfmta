@@ -1,0 +1,285 @@
+"""Compiles assets/*.png into mods/herdr-sfmta/art/*.svg and art.gen.js.
+
+    python tools/build.py [--preview docs/preview.png] [--phase day] [--season winter] [--party]
+                          [--cloud 0.5] [--fog 0] [--low 0] [--rain 0] [--width 1146]
+
+Inputs are assets/sprites.json and assets/scene.json (both written by tools/draw.py).
+"""
+import argparse, json, sys
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parent.parent
+ASSETS, MOD = ROOT / "assets", ROOT / "mods" / "herdr-sfmta"
+PHASES = ["day", "golden", "dusk", "night", "dawn"]
+FLIP_OR_PHASE = {"flip", *PHASES}
+
+
+def die(msg):
+    sys.exit(f"build.py: {msg}")
+
+
+def rgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def hexc(c):
+    return "#%02x%02x%02x" % tuple(c[:3])
+
+
+def recolor(im, phase, man):
+    """One phase variant: swap colors first, glow colors untouched, everything else tinted."""
+    p = man["phases"][phase]
+    glow = {rgb(g) for g in man["glow"]}
+    swap = {rgb(k): v for k, v in man["swap"].items()}
+    tint, k, cache = rgb(p["tint"]), p["k"], {}
+    out = im.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a < 128:
+                continue
+            c = (r, g, b)
+            if c not in cache:
+                if c in swap:
+                    cache[c] = rgb(swap[c][phase]) if phase in swap[c] else c
+                elif c in glow:
+                    cache[c] = c
+                else:
+                    cache[c] = tuple(min(255, round(c[i] * p["mul"][i] * (1 - k) + tint[i] * k)) for i in range(3))
+            px[x, y] = cache[c] + (255,)
+    return out
+
+
+def rects(im):
+    """Same-color horizontal runs, then identical runs merged down. Alpha < 128 is transparent."""
+    px, done, open_ = im.load(), [], {}
+    for y in range(im.height):
+        row, x = {}, 0
+        while x < im.width:
+            if px[x, y][3] < 128:
+                x += 1
+                continue
+            x0, c = x, px[x, y][:3]
+            while x < im.width and px[x, y][3] >= 128 and px[x, y][:3] == c:
+                x += 1
+            row[(x0, x - x0, c)] = open_.pop((x0, x - x0, c), y)
+        done += [(k, y0, y - y0) for k, y0 in open_.items()]
+        open_ = row
+    done += [(k, y0, im.height - y0) for k, y0 in open_.items()]
+    return sorted((y0, x, w, h, c) for (x, w, c), y0, h in done)
+
+
+def svg(im, scale):
+    body = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{hexc(c)}"/>' for y, x, w, h, c in rects(im))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{im.width * scale}" height="{im.height * scale}" '
+            f'viewBox="0 0 {im.width} {im.height}" shape-rendering="crispEdges">{body}</svg>')
+
+
+def load(man):
+    """-> (SPRITES meta, {(key, flip, phase|None): image})"""
+    meta, var = {}, {}
+    for name, s in man["sheets"].items():
+        frames = s.get("frames")
+        if frames and FLIP_OR_PHASE & set(frames):
+            die(f"sheet {name}: frame names may not be 'flip' or a phase name")
+        im = Image.open(ASSETS / s["file"]).convert("RGBA")
+        n = len(frames) if frames else 1
+        if im.size != (s["w"] * n, s["h"]):
+            die(f"sheet {name}: {s['file']} is {im.size}, expected {(s['w'] * n, s['h'])}")
+        if s["w"] > 256:
+            die(f"sheet {name}: w {s['w']} > 256")
+        phased, flip = s.get("phased", False), s.get("flip", False)
+        for i in range(n):
+            key = f"{name}.{frames[i]}" if frames else name
+            frame = im.crop((i * s["w"], 0, (i + 1) * s["w"], s["h"]))
+            meta[key] = {"w": s["w"], "h": s["h"], "phased": phased, "flip": flip}
+            for ph in PHASES if phased else [None]:
+                v = recolor(frame, ph, man) if ph else frame
+                var[key, False, ph] = v
+                if flip:
+                    var[key, True, ph] = v.transpose(Image.FLIP_LEFT_RIGHT)
+    return meta, var
+
+
+def required(scene):
+    keys = [f"{t}.{f}" for pair in scene["trains"] for t in pair for f in ("dark", "lit", "open")]
+    keys += ["balloon.alert", "balloon.parcel", "signal.green", "signal.red", "signal.glow",
+             "coconut.nap", "coconut.sit", "coconut.flag", "sun", "stars", "fog", "lowcloud", "rain.a", "rain.b"]
+    keys += [f"clock-h.{i}" for i in range(12)] + [f"clock-m.{i}" for i in range(12)] + [f"moon.{i}" for i in range(8)]
+    return keys
+
+
+def check(meta, scene):
+    for key in required(scene):
+        if key not in meta:
+            die(f"missing sprite '{key}' (referenced by name in the code)")
+    for pair in scene["trains"]:
+        for t in pair:
+            if not (meta[f"{t}.lit"]["phased"] and meta[f"{t}.lit"]["flip"]):
+                die(f"train sheet '{t}' must be phased and flip")
+    for it in scene["items"]:
+        for key in it.get("frames") or [it.get("sprite")]:
+            if key not in meta:
+                die(f"scene.json item references missing sprite '{key}'")
+        if it.get("flip") and not meta[(it.get("frames") or [it["sprite"]])[0]]["flip"]:
+            die(f"scene.json item '{it.get('sprite')}' asks for flip but its sheet has no flip variant")
+
+
+def write(man, scene, meta, var):
+    art = MOD / "art"
+    art.mkdir(parents=True, exist_ok=True)
+    for f in art.glob("*.svg"):
+        f.unlink()
+    for (key, flip, ph), im in var.items():
+        name = key + (".flip" if flip else "") + (f".{ph}" if ph else "") + ".svg"
+        (art / name).write_text(svg(im, man["scale"]), encoding="utf-8", newline="\n")
+    js = ("// generated by tools/build.py; do not edit\n"
+          f"export const SPRITES = {json.dumps(meta)};\n"
+          f"export const SCENE = {json.dumps(scene)};\n")
+    (MOD / "art.gen.js").write_text(js, encoding="utf-8", newline="\n")
+    return len(var)
+
+
+def preview(path, a, man, scene, meta, var):
+    """The scene as draw.js will stack it, with sample trains. Text is drawn after the 2x enlarge."""
+    W, H, ph, c, sky, mid = a.width, scene["h"], a.phase, scene["center"], scene["sky"], a.width // 2
+    im = Image.new("RGBA", (W, H), rgb(sky["bands"][ph][0]) + (255,))
+    texts = []
+
+    def get(key, flip=False):
+        m = meta[key]
+        return var[key, bool(flip and m["flip"]), ph if m["phased"] else None]
+
+    def put(key, x, y, flip=False, alpha=1.0):
+        s = get(key, flip)
+        if alpha < 1:
+            s = s.copy()
+            s.putalpha(s.getchannel("A").point(lambda v: round(v * alpha)))
+        im.alpha_composite(s, dest=(max(0, x), max(0, y)), source=(max(0, -x), max(0, -y)))
+
+    def veil(color, alpha, bottom):
+        if alpha > 0:
+            im.alpha_composite(Image.new("RGBA", (W, bottom), rgb(color) + (round(255 * alpha),)))
+
+    def tile(key, y, alpha=1.0, bottom=None):
+        w, h = meta[key]["w"], meta[key]["h"]
+        for ty in range(y, bottom, h) if bottom else [y]:
+            for x in range(0, W, w):
+                put(key, x, ty, alpha=alpha)
+
+    def items(stage):
+        for it in scene["items"]:
+            if it["stage"] != stage or W < it.get("minW", 0):
+                continue
+            show = it.get("show")
+            if show and not (show == "party" and a.party or show == f"season:{a.season}"
+                             or show.startswith("cloud:") and round(a.cloud * 6) >= int(show[6:])):
+                continue
+            key = (it.get("frames") or [it["sprite"]])[0]
+            w, x, anchor = meta[key]["w"], it.get("x", 0), it["anchor"]
+            if anchor == "tile":
+                tile(key, it["y"])
+            else:
+                put(key, {"left": x, "right": W - x - w, "center": mid + x}[anchor], it["y"], it.get("flip"))
+
+    n = len(sky["bands"][ph])
+    for i, col in enumerate(sky["bands"][ph]):
+        y0, y1 = sky["horizon"] * i // n, sky["horizon"] * (i + 1) // n
+        im.paste(rgb(col) + (255,), (0, y0, W, y1))
+    if ph in ("night", "dusk", "dawn"):
+        tile("stars", 0, alpha=1 - a.cloud)
+    t = {"day": 0.35, "golden": 0.9, "dusk": 0.3, "night": 0.3, "dawn": 0.9}[ph]
+    orb = "sun" if ph in ("day", "golden") else "moon.3"
+    if not (a.cloud >= 0.75 or a.fog >= 0.5 or a.rain > 0):
+        import math
+        put(orb, round(W * (0.08 + 0.84 * t) - meta[orb]["w"] / 2),
+            round(sky["horizon"] - 6 - math.sin(math.pi * t) * sky["sunArc"] - meta[orb]["h"] / 2))
+    items("far")
+    veil("#8a93a5", max(0, a.cloud - 0.5) * 0.6, sky["horizon"])
+    if a.low > 0:
+        tile("lowcloud", sky["lowY"], alpha=a.low)
+    if a.fog > 0:
+        tile("fog", sky["fogY"], alpha=min(1, a.fog * 1.1))
+    items("back")
+
+    # sample trains: (line, half, stop, frame, balloon, name); stop math is layout.js `stops` with count 1
+    cast = [(0, 0, "mid", "lit", None, "RHEA"), (0, 1, "yard", "dark", None, "MESH"),
+            (1, 0, "signal", "lit", "alert", "ATHENA 4m"), (1, 1, "mid", "lit", None, "QA"),
+            (2, 0, "station", "open", "parcel", "OMP 2m"), (2, 1, "mid", "lit", None, "FOG")]
+    half_w = W // 2
+    mast = round(half_w * 0.55)
+    for line, half, stop, frame, balloon, name in cast:
+        sheet, rail = scene["trains"][line][half], scene["lines"][line]["railY"]
+        ln, hh = meta[f"{sheet}.lit"]["w"], meta[f"{sheet}.lit"]["h"]
+        yard, station = 4, half_w - (c["tower"] + 14) - ln
+        x = {"yard": yard, "station": station, "signal": max(yard, mast - 2 - ln), "mid": (yard + station) // 2 + 40}[stop]
+        mx = mast
+        if half:
+            x, mx = W - x - ln, W - mast - 1
+        red = stop == "signal"
+        put("signal.red" if red else "signal.green", mx - 2, rail - meta["signal.red"]["h"])
+        if red:
+            put("signal.glow", mx - 2, rail - meta["signal.red"]["h"])
+        put(f"{sheet}.{frame}", x, rail - hh, flip=half)
+        if balloon:
+            bw = meta[f"balloon.{balloon}"]["w"]
+            put(f"balloon.{balloon}", x - (bw + 2) if half else x + ln + 2, rail - hh - 6)
+        fill = {"alert": "#b3261e", "parcel": "#1f7a3f"}.get(balloon, "#0a0c14")
+        texts.append((name, x + ln / 2, rail - hh - 9, fill, "#ffffff", None))
+    items("fore")
+    put("clock-h.10", mid + c["clock"]["x"], c["clock"]["y"])
+    put("clock-m.2", mid + c["clock"]["x"], c["clock"]["y"])
+    put("coconut.flag", mid + c["coconut"]["x"], c["coconut"]["y"])
+    if a.rain > 0:
+        dry = im.crop((0, sky["rainBottom"], W, H))                    # the subway stays dry
+        tile("rain.a", 0, alpha=min(0.95, 0.55 + 0.4 * a.rain), bottom=sky["rainBottom"])
+        im.paste(dry, (0, sky["rainBottom"]))
+    veil("#dfe6ee", a.fog * 0.22, sky["rainBottom"])
+    for i, s in enumerate(c["signs"]):
+        texts.append((f"TAB {i + 1}", mid + s["x"] + 30, s["y"], "#1c345a", "#ffffff", None))
+    rows = [("RHEA", "ON TIME", "#ffb000"), ("ATHENA", "DELAYED 4m", "#ff4b3e"), ("OMP", "ARRIVED 2m", "#4be07a")], \
+           [("MESH", "IN YARD", "#6b7280"), ("QA", "ON TIME", "#ffb000"), ("FOG", "ON TIME", "#ffb000")]
+    for b, side in zip(c["boards"], rows):
+        im.paste(rgb("#0d0f14") + (255,), (mid + b["x"], b["y"], mid + b["x"] + b["w"], b["y"] + b["h"]))
+        for i, (nm, tx, col) in enumerate(side):
+            y = b["y"] + b["h"] * i / 3
+            texts.append((nm, mid + b["x"] + 1.5, y, None, col, "l"))
+            texts.append((tx, mid + b["x"] + b["w"] - 1.5, y, None, col, "r"))
+
+    big = im.resize((W * 2, H * 2), Image.NEAREST)
+    d, f = ImageDraw.Draw(big), ImageFont.load_default(9)
+    for text, x, y, fill, color, align in texts:
+        tw, x, y = d.textlength(text, font=f), x * 2, y * 2
+        x0 = x if align == "l" else x - tw if align == "r" else x - tw / 2
+        if fill:
+            d.rounded_rectangle([x0 - 4, y, x0 + tw + 4, y + 12], 4, fill=fill)
+        d.text((x0, y + 1), text, fill=color, font=f)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    big.convert("RGB").save(path)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--preview")
+    ap.add_argument("--phase", default="day", choices=PHASES)
+    ap.add_argument("--season")
+    ap.add_argument("--party", action="store_true")
+    ap.add_argument("--width", type=int, default=1146)
+    for w in ("cloud", "fog", "low", "rain"):
+        ap.add_argument(f"--{w}", type=float, default=0.34 if w == "cloud" else 0)
+    a = ap.parse_args()
+    man = json.loads((ASSETS / "sprites.json").read_text(encoding="utf-8"))
+    scene = json.loads((ASSETS / "scene.json").read_text(encoding="utf-8"))
+    meta, var = load(man)
+    check(meta, scene)
+    n = write(man, scene, meta, var)
+    print(f"{len(meta)} sprites, {n} svg files")
+    if a.preview:
+        preview(a.preview, a, man, scene, meta, var)
+        print(f"wrote {a.preview}")
+
+
+if __name__ == "__main__":
+    main()
