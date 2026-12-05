@@ -3,7 +3,7 @@
 // Layout block props: { demo: true } plays the scripted demo, { demo: "still" } the all-idle scene.
 // world.js decides where trains are; draw.js draws them; this file feeds them Herdr's live data.
 import { View, div } from "gpui-kit";
-import { agents, panes, settings, props, run, setAgentOrder, readTextFile, appHome, playSound, checking, window as hostWindow } from "herdr";
+import { agents, panes, spaces, settings, props, run, setAgentOrder, readTextFile, appHome, playSound, checking, window as hostWindow } from "herdr";
 import { createWorld, step, trainName } from "./world.js";
 import { scene } from "./draw.js";
 import { lightAt, normalizeReading, fresh, CLEAR } from "./sky.js";
@@ -67,21 +67,26 @@ export default class SFMTA extends View {
     });
   }
 
+  // Every terminal pane of the shown space's first three tabs is a train, agent or plain shell (a shell idles
+  // in the yard). Tab 1 is the elevated line, 2 the street, 3 the subway; later tabs (btop) get none.
   snapshot() {
-    const branch = new Map(), seat = new Map(), seats = new Map();
+    const space = spaces().find((s) => s.active) ?? spaces()[0];
+    const tabs = new Map((space?.tabs ?? []).filter((t) => t.index <= 3).map((t) => [t.id, t]));
+    const agentOf = new Map(agents().map((a) => [a.pane, a]));
+    const seats = new Map(), trains = [];
     for (const p of panes()) {
-      branch.set(p.pane, p.branch);
-      if (!p.terminal) continue; // mod panes take no seat
-      const k = seats.get(p.tab) ?? 0;
-      seat.set(p.pane, k);
-      seats.set(p.tab, k + 1);
+      const tab = tabs.get(p.tab);
+      if (!tab || !p.terminal) continue; // mod panes take no seat
+      const seat = seats.get(p.tab) ?? 0;
+      seats.set(p.tab, seat + 1);
+      const a = agentOf.get(p.pane);
+      trains.push({
+        address: p.terminal, agent: a?.address ?? null, status: a?.status ?? "idle", since: a?.since ?? null,
+        tab: p.tab, line: tab.index - 1, seat, tabName: tab.name, name: trainName(a?.title ?? p.title, tab.name),
+        pane: p.pane, title: a?.title ?? p.title, branch: p.branch ?? null, focused: p.focused,
+      });
     }
-    return {
-      agents: agents().map((a) => ({
-        address: a.address, status: a.status, since: a.since, tab: a.tab, tabName: a.tab_name, name: trainName(a.title, a.tab_name),
-        pane: a.pane, seat: seat.get(a.pane), title: a.title, branch: branch.get(a.pane) ?? null, focused: a.focused,
-      })),
-    };
+    return { agents: trains };
   }
 
   render(cx) {
@@ -102,7 +107,7 @@ export default class SFMTA extends View {
     const entering = new Set(v.trains.filter((t) => !this.drawn.has(t.id) && t.seg.from !== t.seg.to && now < t.seg.t0 + t.seg.dur).map((t) => t.id));
     this.drawn = new Set(v.trains.map((t) => t.id));
     if (entering.size) cx.timer.after(16, (cx) => cx.notify());
-    if (!this.demo) setAgentOrder(snap.agents.map((a) => a.address));
+    if (!this.demo) setAgentOrder(snap.agents.flatMap((a) => (a.agent ? [a.agent] : [])));
     if (v.events.includes("bell") && this.config.sounds && !this.demo) playSound("mods/herdr-sfmta/bell.mp3");
     const d = new Date(now);
     const light = lightAt(d);
