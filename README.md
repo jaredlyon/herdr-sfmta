@@ -49,10 +49,11 @@ python tools/bell.py                              # synthesizes mods/herdr-sfmta
   files: rerunning it overwrites them.
 - Commit the generated files (`assets/`, `mods/herdr-sfmta/art/`, `art.gen.js`). Never hand-edit them.
 - Preview options: `--phase day|golden|dusk|night|dawn`, `--season lunar|pride|fleetweek|halloween|winter|newyear`,
-  `--party`, `--cloud`, `--fog`, `--low`, `--rain` (each 0 to 1), `--width` (strip width in art pixels).
+  `--party`, `--cloud`, `--fog`, `--low`, `--rain` (each 0 to 1), `--coconut nap|sit|flag`, `--width` (strip width in
+  art pixels).
 
-`docs/preview.png`, `preview-dusk.png` and `preview-night.png` show the scene with sample trains. The tags, signs and
-departure-board text in them are stand-ins for what the mod draws.
+`docs/preview.png`, `preview-dusk.png`, `preview-night.png` and `preview-fog.png` show the scene with sample trains.
+The tags, signs and departure-board text in them are stand-ins for what the mod draws.
 
 ## Sheets (`assets/sprites.json`)
 
@@ -74,7 +75,11 @@ Coordinates are art pixels in a scene 125 tall. `lines[i].railY` is the first ro
 | `sprite` | sprite name; or `frames`, two names swapped as a blink every `frameMs` |
 | `anchor` | `left` (x from the left edge), `right` (x inset from the right edge), `center` (x offset from the middle), `tile` (repeated across the strip) |
 | `x`, `y` | position |
-| `stage` | `far` (behind the sky weather), `back` (behind the trains), `fore` (in front of them) |
+| `stage` | `far` (on the horizon, behind the fog bank), `back` (behind the trains), `fore` (in front of them) |
 | `flip` | use the mirrored copy |
 | `minW` | hidden when the strip is narrower than this |
-| `show` | `party`, `season:<name>`, or `cloud:<n>` (shown when cloud cover in sixths is at least n) |
+| `show` | `party`, `rain`, `season:<name>`, or `cloud:<n>` (shown when cloud cover in sixths is at least n) |
+
+`sky.horizon` is the row where the sky ends and the bay begins; it lies behind the viaduct, so sky, bridges, hills and
+weather read as one view across the elevated and street levels. `sky.fogFrontY` and `sky.splash` are the rows of the
+front fog wisps and of the rain splashes; `center.zzz` is where Coconut's sleep letters go.

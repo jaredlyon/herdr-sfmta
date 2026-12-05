@@ -75,50 +75,54 @@
     "bart-classic": {
       "file": "bart-classic.png",
       "w": 108,
-      "h": 22,
-      "frames": [
-        "dark",
-        "lit",
-        "open"
-      ],
-      "phased": true,
-      "flip": true
-    },
-    "bart-new": {
-      "file": "bart-new.png",
-      "w": 108,
-      "h": 22,
-      "frames": [
-        "dark",
-        "lit",
-        "open"
-      ],
-      "phased": true,
-      "flip": true
-    },
-    "cablecar": {
-      "file": "cablecar.png",
-      "w": 60,
       "h": 23,
       "frames": [
         "dark",
         "lit",
-        "open"
+        "open",
+        "roll-a",
+        "roll-b"
       ],
-      "phased": true,
-      "flip": true
+      "phased": true
+    },
+    "bart-new": {
+      "file": "bart-new.png",
+      "w": 108,
+      "h": 23,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ],
+      "phased": true
+    },
+    "cablecar": {
+      "file": "cablecar.png",
+      "w": 60,
+      "h": 24,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ],
+      "phased": true
     },
     "fline": {
       "file": "fline.png",
       "w": 86,
-      "h": 25,
+      "h": 26,
       "frames": [
         "dark",
         "lit",
-        "open"
+        "open",
+        "roll-a",
+        "roll-b"
       ],
-      "phased": true,
-      "flip": true
+      "phased": true
     },
     "muni-red": {
       "file": "muni-red.png",
@@ -127,10 +131,11 @@
       "frames": [
         "dark",
         "lit",
-        "open"
+        "open",
+        "roll-a",
+        "roll-b"
       ],
-      "phased": true,
-      "flip": true
+      "phased": true
     },
     "muni-orange": {
       "file": "muni-orange.png",
@@ -139,10 +144,11 @@
       "frames": [
         "dark",
         "lit",
-        "open"
+        "open",
+        "roll-a",
+        "roll-b"
       ],
-      "phased": true,
-      "flip": true
+      "phased": true
     },
     "balloon": {
       "file": "balloon.png",
@@ -165,12 +171,21 @@
     },
     "coconut": {
       "file": "coconut.png",
-      "w": 21,
-      "h": 14,
+      "w": 23,
+      "h": 18,
       "frames": [
         "nap",
         "sit",
         "flag"
+      ]
+    },
+    "zzz": {
+      "file": "zzz.png",
+      "w": 10,
+      "h": 10,
+      "frames": [
+        "a",
+        "b"
       ]
     },
     "dispatcher": {
@@ -239,7 +254,7 @@
     "stars": {
       "file": "stars.png",
       "w": 256,
-      "h": 40
+      "h": 52
     },
     "cloud": {
       "file": "cloud.png",
@@ -255,19 +270,34 @@
     "fog": {
       "file": "fog.png",
       "w": 192,
-      "h": 32,
+      "h": 50,
+      "phased": true
+    },
+    "fogfront": {
+      "file": "fogfront.png",
+      "w": 192,
+      "h": 74,
       "phased": true
     },
     "lowcloud": {
       "file": "lowcloud.png",
       "w": 192,
-      "h": 14,
+      "h": 30,
       "phased": true
     },
     "rain": {
       "file": "rain.png",
       "w": 128,
       "h": 64,
+      "frames": [
+        "a",
+        "b"
+      ]
+    },
+    "splash": {
+      "file": "splash.png",
+      "w": 96,
+      "h": 3,
       "frames": [
         "a",
         "b"
@@ -289,55 +319,67 @@
     "skyline-tile": {
       "file": "skyline-tile.png",
       "w": 256,
-      "h": 28,
+      "h": 36,
+      "phased": true
+    },
+    "bay": {
+      "file": "bay.png",
+      "w": 192,
+      "h": 8,
       "phased": true
     },
     "goldengate": {
       "file": "goldengate.png",
       "w": 200,
-      "h": 36,
+      "h": 48,
       "phased": true
     },
     "sealions": {
       "file": "sealions.png",
       "w": 36,
-      "h": 10,
+      "h": 9,
       "phased": true
     },
     "baybridge": {
       "file": "baybridge.png",
       "w": 200,
-      "h": 34,
+      "h": 46,
       "phased": true
     },
     "transamerica": {
       "file": "transamerica.png",
-      "w": 23,
-      "h": 40,
+      "w": 27,
+      "h": 49,
       "phased": true
     },
     "salesforce": {
       "file": "salesforce.png",
       "w": 16,
-      "h": 41,
-      "phased": true
-    },
-    "coit": {
-      "file": "coit.png",
-      "w": 64,
-      "h": 32,
-      "phased": true
-    },
-    "sutro": {
-      "file": "sutro.png",
-      "w": 48,
-      "h": 40,
+      "h": 50,
       "phased": true
     },
     "jets": {
       "file": "jets.png",
       "w": 46,
       "h": 22
+    },
+    "hill-low": {
+      "file": "hill-low.png",
+      "w": 256,
+      "h": 18,
+      "phased": true
+    },
+    "sutro": {
+      "file": "sutro.png",
+      "w": 176,
+      "h": 58,
+      "phased": true
+    },
+    "coit": {
+      "file": "coit.png",
+      "w": 150,
+      "h": 46,
+      "phased": true
     },
     "viaduct": {
       "file": "viaduct.png",
@@ -347,6 +389,12 @@
     },
     "street": {
       "file": "street.png",
+      "w": 192,
+      "h": 3,
+      "phased": true
+    },
+    "wet-street": {
+      "file": "wet-street.png",
       "w": 192,
       "h": 3,
       "phased": true
@@ -364,13 +412,7 @@
     },
     "rowhouses": {
       "file": "rowhouses.png",
-      "w": 200,
-      "h": 39,
-      "phased": true
-    },
-    "bakery": {
-      "file": "bakery.png",
-      "w": 40,
+      "w": 240,
       "h": 39,
       "phased": true
     },

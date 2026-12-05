@@ -134,21 +134,23 @@ def save(name, art, phased=False, flip=False, trim=False):
                     **({"phased": True} if phased else {}), **({"flip": True} if flip else {})}
 
 
-STATES = ("dark", "lit", "open")
+STATES = ("dark", "lit", "open")                                     # standing frames; roll-a / roll-b are drawn lit
 
 
 # ---------------------------------------------------------------- trains (nose at the right edge)
+# `lift` raises a car body (not its wheels or underframe) by that many px: the two rolling frames bob the body.
+# `spin` moves the wheel highlight to the opposite corner so the wheels look like they turn.
 
-def emu(body, stripe, state, nose, bellows=False, panto=False):
+def emu(body, stripe, state, nose, bellows=False, panto=False, lift=(0, 0), spin=False):
     """Two-car set: BART (slope = classic slant cab, mask = new black cab) and Muni LRV (flat, bellows, pantograph)."""
     L, (B, BH, BL), T = OFF if state == "dark" else LIT, body, 4
     c = Cv(112, 27)
-    R = lambda x, y, w, h, col, only=None: c.rect(x, y + T, w, h, col, only)
-    for x0, front in ((2, False), (57, True)):
-        x1 = x0 + 51
+    for i, (x0, front) in enumerate(((2, False), (57, True))):
+        x1, Tc = x0 + 51, T - lift[i]
+        R = lambda x, y, w, h, col, only=None: c.rect(x, y + Tc, w, h, col, only)
         tip = {"slope": [(x1 - 13, 4), (x1 - 2, 11), (x1, 14)], "mask": [(x1 - 5, 4), (x1 - 1, 8), (x1, 12)],
                "flat": [(x1 - 2, 4), (x1, 6)]}[nose] if front else [(x1, 4)]
-        c.poly([(x0, 4 + T)] + [(x, y + T) for x, y in tip] + [(x1, 17 + T), (x0, 17 + T)], B)
+        c.poly([(x0, 4 + Tc)] + [(x, y + Tc) for x, y in tip] + [(x1, 17 + Tc), (x0, 17 + Tc)], B)
         slope = front and nose == "slope"
         R(x0 + 1, 4, 49, 1, BH, {B})
         R(x0, 15, 51, 2, BL, {B})
@@ -174,7 +176,7 @@ def emu(body, stripe, state, nose, bellows=False, panto=False):
         R(x0, 14, 51, 1, stripe[1], {B})
         if front:
             if nose == "slope":
-                c.poly([(x1 - 13, 6 + T), (x1 - 11, 6 + T), (x1 - 6, 10 + T), (x1 - 6, 12 + T), (x1 - 13, 12 + T)], GLASS)
+                c.poly([(x1 - 13, 6 + Tc), (x1 - 11, 6 + Tc), (x1 - 6, 10 + Tc), (x1 - 6, 12 + Tc), (x1 - 13, 12 + Tc)], GLASS)
                 R(x1 - 12, 7, 2, 1, GLINT)
             elif nose == "mask":
                 R(x1 - 9, 4, 10, 9, "#1c2233", {B, BH})
@@ -186,29 +188,29 @@ def emu(body, stripe, state, nose, bellows=False, panto=False):
             R(x1 - 2, 13, 2, 2, L["head"])
         else:
             R(x0, 13, 1, 2, L["tail"])
-        R(x0 + 2, 17, 47, 1, "#3a4258")
+        c.rect(x0 + 2, 17 + T, 47, 1, "#3a4258")
         for bx in (9, 15, 36, 42):
             c.ell(x0 + bx, 19.6 + T, 2.3, 2.3, "#59627c")
-            c.px(x0 + bx - 1, 19 + T, "#aab3c7")
+            c.px(*((x0 + bx, 20 + T) if spin else (x0 + bx - 1, 19 + T)), "#aab3c7")
     if bellows:
-        R(53, 5, 4, 12, "#3a4258")
-        R(54, 5, 1, 12, "#59627c")
-        R(56, 5, 1, 12, "#59627c")
+        c.rect(53, 5 + T, 4, 12, "#3a4258")
+        c.rect(54, 5 + T, 1, 12, "#59627c")
+        c.rect(56, 5 + T, 1, 12, "#59627c")
     else:
-        R(53, 13, 4, 1, "#3a4258")
-    c.outline()
+        c.rect(53, 13 + T, 4, 1, "#3a4258")
+    c.outline()                                                        # also darkens the gap under a lifted body
     if panto:                                                          # drawn after the outline: thin wire, not a blob
-        c.line(68, 4, 73, 1, "#8e96aa")
-        c.line(78, 4, 73, 1, "#8e96aa")
+        c.line(68, 4 - lift[1], 73, 1, "#8e96aa")                      # the head stays on the wire; the arms flex
+        c.line(78, 4 - lift[1], 73, 1, "#8e96aa")
         c.rect(69, 0, 9, 1, "#c3cad6")
     return c
 
 
-def cablecar(state):
+def cablecar(state, lift=0, spin=False):
     """Powell car: enclosed rear saloon, open front section with posts and benches, clerestory roof."""
     L = OFF if state == "dark" else LIT
-    c, R = Cv(62, 23), None
-    R = c.rect
+    c = Cv(62, 24)
+    R = lambda x, y, w, h, col: c.rect(x, y + 1 - lift, w, h, col)
     R(10, 1, 40, 2, "#d9c79c"); R(12, 1, 36, 1, "#f3e3c0")            # clerestory
     R(3, 3, 54, 3, "#7a5a33"); R(3, 3, 54, 1, "#a07a48")              # roof
     R(5, 6, 50, 6, "#f3e3c0"); R(5, 6, 50, 1, "#fff6dc")              # cream upper band
@@ -225,17 +227,17 @@ def cablecar(state):
     for post in (30, 36, 42, 48, 54):
         R(post, 6, 1, 11, "#6f1d22")
     R(4, 13, 52, 1, "#f2c14e")                                         # gold pinstripe
-    R(2, 17, 56, 1, "#3a4258"); R(1, 18, 3, 1, "#3a4258"); R(56, 18, 3, 1, "#3a4258")
-    for bx in (12, 18, 42, 48):
-        c.ell(bx, 19.8, 2.1, 2.1, "#59627c"); c.px(bx - 1, 19, "#aab3c7")
     R(57, 9, 2, 2, L["head"]); R(29, 0, 3, 1, "#f2c14e")               # headlamp, roof bell
+    c.rect(2, 18, 56, 1, "#3a4258"); c.rect(1, 19, 3, 1, "#3a4258"); c.rect(56, 19, 3, 1, "#3a4258")
+    for bx in (12, 18, 42, 48):
+        c.ell(bx, 20.8, 2.1, 2.1, "#59627c"); c.px(*((bx, 21) if spin else (bx - 1, 20)), "#aab3c7")
     return c.outline()
 
 
-def pcc(state):
+def pcc(state, lift=0, spin=False):
     """F-line PCC streamliner: green and cream, red belt rail, cream wing at the nose, trolley pole."""
     L = OFF if state == "dark" else LIT
-    c = Cv(86, 26)
+    c = Cv(86, 26)                                                    # the body; wheels are added below
     G, GD, U, UD = "#2f8f5b", "#1f6a41", "#f6ecd0", "#d9cba6"
     c.ell(11.5, 13, 9, 7.5, U); c.ell(74.5, 13, 9.5, 7.5, U); c.rect(11, 6, 64, 14, U)
     c.ell(16, 6.5, 10, 3.2, "#9fb3a6"); c.ell(70, 6.5, 10, 3.2, "#9fb3a6"); c.rect(16, 3, 54, 4, "#9fb3a6"); c.rect(18, 3, 50, 1, "#c6d4c9")
@@ -258,25 +260,30 @@ def pcc(state):
     c.rect(3, 8, 3, 4, "#22304a")
     c.ell(83, 15.5, 1.5, 1.5, L["head"])
     c.rect(80, 19, 5, 1, "#c8d0de"); c.rect(1, 19, 4, 1, "#c8d0de")
-    c.rect(8, 20, 68, 1, "#2a3040")
-    for bx in (16, 23, 62, 69):
-        c.ell(bx + .5, 21.5, 2.5, 2.5, "#4a5268"); c.px(bx, 21, "#aab3c7")
     c.line(34, 3, 8, 0, "#4a5268"); c.rect(6, 0, 3, 1, "#8e96aa"); c.rect(33, 2, 3, 1, "#4a5268")
     c.rect(44, 1, 8, 2, "#7d9186")
-    return c.outline()
+    car = Cv(86, 27)
+    car.blit(c, 0, 1 - lift)
+    car.rect(8, 21, 68, 1, "#2a3040")
+    for bx in (16, 23, 62, 69):
+        car.ell(bx + .5, 22.5, 2.5, 2.5, "#4a5268"); car.px(*((bx + 1, 23) if spin else (bx, 22)), "#aab3c7")
+    return car.outline()
 
 
 def trains():
-    fleet = {
-        "bart-classic": lambda s: emu(("#cdd3dd", "#eef1f6", "#a9b2c2"), ("#2f7de1", "#1f5fbf"), s, "slope"),
-        "bart-new": lambda s: emu(("#f4f6fa", "#ffffff", "#cfd6e2"), ("#2f7de1", "#35c2a0"), s, "mask"),
-        "cablecar": cablecar,
-        "fline": pcc,
-        "muni-red": lambda s: emu(("#c9ced8", "#e6e9ef", "#a2aaba"), ("#e2463f", "#b8332e"), s, "flat", True, True),
-        "muni-orange": lambda s: emu(("#c9ced8", "#e6e9ef", "#a2aaba"), ("#f08a2e", "#c96a1c"), s, "flat", True, True),
+    bart = lambda body, stripe, nose, **kw: lambda s, lift=(0, 0), spin=False: emu(body, stripe, s, nose, lift=lift, spin=spin, **kw)
+    fleet = {                                                          # name: (generator, cars)
+        "bart-classic": (bart(("#cdd3dd", "#eef1f6", "#a9b2c2"), ("#2f7de1", "#1f5fbf"), "slope"), 2),
+        "bart-new": (bart(("#f4f6fa", "#ffffff", "#cfd6e2"), ("#2f7de1", "#35c2a0"), "mask"), 2),
+        "cablecar": (cablecar, 1),
+        "fline": (pcc, 1),
+        "muni-red": (bart(("#c9ced8", "#e6e9ef", "#a2aaba"), ("#e2463f", "#b8332e"), "flat", bellows=True, panto=True), 2),
+        "muni-orange": (bart(("#c9ced8", "#e6e9ef", "#a2aaba"), ("#f08a2e", "#c96a1c"), "flat", bellows=True, panto=True), 2),
     }
-    for name, fn in fleet.items():
-        save(name, [(s, fn(s)) for s in STATES], phased=True, flip=True, trim=True)
+    for name, (fn, cars) in fleet.items():                             # the cars of a two-car set bob out of step
+        a, b = ((1, 0), (0, 1)) if cars == 2 else (1, 0)
+        save(name, [(s, fn(s)) for s in STATES] + [("roll-a", fn("lit", a, False)), ("roll-b", fn("lit", b, True))],
+             phased=True, trim=True)
 
 
 # ---------------------------------------------------------------- effects and characters
@@ -313,47 +320,56 @@ def signals():
     save("signal", [(s, sig(s)) for s in ("green", "red", "glow")])
 
 
-COCO_PAL = {"k": "#22344a", "K": "#35506e", "y": "#f2c14e", "d": "#4a2f18", "b": "#a8743c", "l": "#c9965a",
-            "w": "#f6efe2", "g": "#7bd05a", "n": O, "p": "#e79aa0", "r": "#e2463f", "R": "#b5392f", "s": "#8d8468"}
+# Coconut: a black and brown Maine Coon. Black ears, paws, tail and forehead stripes; brown ruff and sides with
+# black bands; pale muzzle; small white chest patch; yellow-green eyes; red stationmaster cap with a gold band.
+COCO_PAL = {"k": "#241f24", "K": "#40363c", "b": "#9a5f2c", "l": "#c98f4e", "m": "#ecdcc2", "w": "#f8f3e8", "g": "#c9d94a",
+            "n": O, "p": "#d98a8a", "r": "#d9423a", "y": "#f2c14e", "s": "#8d8468", "f": "#e2463f", "F": "#b5392f"}
 COCO_SIT = [
-    "..d..KKKK..d..",
-    ".dbdkkyykkdbd.",
-    ".bbkkkkkkkkbb.",
-    ".bbgnbbbbngbb.",
-    ".lbbbwppwbbbl.",
-    ".llbwwwwwwbll.",
-    "..lwwwwwwwwl..",
-    "..bwwwwwwwwb.d",
-    "..bdbwwwwbdbdb",
-    "..bbbwwwwbbbbd",
-    "..bdbbwwbbdbd.",
-    "..wwbbwwbbww..",
+    ".k...rrrrrr...k.",
+    ".kk.rrrrrrrr.kk.",
+    ".kbkyyyyyyyykbk.",
+    ".kbknnnnnnnnkbk.",
+    ".kbbkbkbbkbkbbk.",
+    ".bbggbbbbbbggbb.",
+    ".lbbbbmppmbbbbl.",
+    ".llbbmmmmmmbbll.",
+    "..lllbmmmmblll..",
+    "..kllllwwllllk..",
+    ".kbklllwwlllkbk.",
+    ".kkbllllllllbkk.",
+    ".kbkbllllllbkbkk",
+    ".kkkkbllllbkkkKk",
+    "..kkkkkbbkkkkKkk",
+    "...kkk....kkkkk.",
 ]
-COCO_FLAG = [r + "....." for r in COCO_SIT]
-for _y, _row in enumerate(["sRrrr", "srrrr", "srrrR", "s....", "s....", "s....", "w...."]):
-    COCO_FLAG[_y] = COCO_FLAG[_y][:14] + _row
-COCO_NAP = [
-    "..............",
-    "..............",
-    "..............",
-    "..............",
-    "..d..KKKK..d..",
-    ".dbdkkyykkdbd.",
-    ".bbkkkkkkkkbb.",
-    ".bnnbbbbbbnnb.",
-    "lbbbbwppwbbbbd",
-    "lbdbwwwwwwbdbb",
-    "bbbdbbbbbbdbbd",
-    ".bwwbbbbbbwwb.",
+COCO_FLAG = [r + f for r, f in zip(COCO_SIT, ["sFfff", "sffff", "sfffF"] + ["s...."] * 8 + ["....."] * 5)]
+COCO_NAP = [""] * 6 + [
+    "..k..rrrrrr..k....",
+    "..kkrrrrrrrrkk....",
+    "..kbyyyyyyyybk.kk.",
+    ".kbknnnnnnnnkbkkkk",
+    ".kbbkbkbbkbkbbkbkk",
+    ".bbnnbbbbbbnnbbkbk",
+    ".lbbbbmppmbbbblkkk",
+    "kkllbmmmmmmblkKkkk",
+    "kKkkkkkllkkkkkkkk.",
+    ".kkkkkkkkkkkkkk...",
 ]
 
 
 def coconut():
     def cat(rows):
-        c = Cv(21, 14)
+        c = Cv(23, 18)
         c.stamp(1, 1, rows, COCO_PAL)
         return c.outline()
     save("coconut", [("nap", cat(COCO_NAP)), ("sit", cat(COCO_SIT)), ("flag", cat(COCO_FLAG))], trim=True)
+
+    def zzz(rows):                                                     # sleep letters: a small low z, then a bigger higher Z
+        c = Cv(10, 10)
+        c.stamp(1, 1, rows, {"z": "#ffffff"})
+        return c.outline()
+    save("zzz", [("a", zzz(["", "", "", "", "zzzz", "..z.", ".z..", "zzzz"])),
+                 ("b", zzz(["...zzzzz", "......z.", ".....z..", "....z...", "...zzzzz"]))])
 
 
 def dispatcher():
@@ -391,9 +407,9 @@ def sky_bodies():
             c.px(x, y, "#d9d5c0", {"#f4f1e0"})
         return c
     save("moon", [(str(k), moon(k)) for k in range(8)])
-    r, st = random.Random(2), Cv(256, 40)
-    for _ in range(70):
-        y = min(r.randrange(36), r.randrange(36))
+    r, st = random.Random(2), Cv(256, 52)                             # the sky runs down to the horizon behind the hills
+    for _ in range(100):
+        y = min(r.randrange(50), r.randrange(50))
         st.px(r.randrange(256), y, "#ffffff" if r.random() < .2 else "#cfd6ff" if r.random() < .6 else "#8f9bd0")
     save("stars", st)
 
@@ -413,8 +429,8 @@ def weather():
     save("cloud", [(n, cloud(s)) for n, s in (("a", 4), ("b", 9), ("c", 21))], phased=True)
 
     W = 192
-    r, f = random.Random(5), Cv(W, 32)
-    f.rect(0, 11, W, 21, "#e3e9f1")
+    r, f = random.Random(5), Cv(W, 50)                                # Karl: a bank on the horizon, behind the hills
+    f.rect(0, 11, W, 39, "#e3e9f1")
     x = 0
     while x < W:
         rx, ry, cy = r.randrange(7, 15), r.randrange(4, 9), 11 + r.randrange(-1, 3)
@@ -423,20 +439,32 @@ def weather():
         x += rx
     for x in range(W):
         f.px(x, f.top(x), "#f7f9fc"); f.px(x, f.top(x) + 1, "#f7f9fc")
-    for _ in range(16):
-        x, y = r.randrange(W), r.randrange(15, 31)
+    for _ in range(26):
+        x, y = r.randrange(W), r.randrange(15, 49)
         for i in range(r.randrange(8, 24)):
             f.px((x + i) % W, y, "#d2dbe7")
     save("fog", f, phased=True)
 
-    r, lc = random.Random(8), Cv(W, 14)
-    lc.rect(0, 0, W, 6, "#c3cbd8")
+    r, ff = random.Random(12), Cv(W, 74)                              # wisps in front of both street levels, gaps between
+    for _ in range(26):
+        cx, cy, rx, ry = r.randrange(W), r.randrange(4, 70), r.randrange(14, 38), r.randrange(2, 5)
+        for dx in (-W, 0, W):
+            ff.ell(cx + dx, cy, rx, ry, "#e3e9f1")
+            ff.ell(cx + dx + r.randrange(-6, 7), cy - 1, rx * .6, max(1, ry - 1.5), "#f7f9fc", {"#e3e9f1"})
+    save("fogfront", ff, phased=True)
+
+    r, lc = random.Random(8), Cv(W, 30)                               # low ceiling: hangs over the elevated line
+    lc.rect(0, 0, W, 17, "#c3cbd8")
     x = 0
     while x < W:
         rx = r.randrange(8, 16)
         for dx in (-W, 0, W):
-            lc.ell(x + dx, 5 + r.randrange(0, 2), rx, r.randrange(3, 8), "#c3cbd8")
+            lc.ell(x + dx, 16 + r.randrange(0, 5), rx, r.randrange(4, 10), "#c3cbd8")
         x += rx
+    for _ in range(20):
+        x, y = r.randrange(W), r.randrange(2, 16)
+        for i in range(r.randrange(8, 24)):
+            lc.px((x + i) % W, y, "#b3bccb")
     for x in range(W):
         lc.px(x, lc.bottom(x), "#a3adbf"); lc.px(x, lc.bottom(x) - 1, "#b3bccb")
     save("lowcloud", lc, phased=True)
@@ -449,6 +477,16 @@ def weather():
                 c.px((x - i // 2 + sx) % 128, (y + i + sy) % 64, "#b8cbe6")
         return c
     save("rain", [("a", rain(0, 0)), ("b", rain(-6, 13))])
+
+    def splash(seed):                                                  # raindrops bouncing off the deck and the street
+        r, c = random.Random(seed), Cv(96, 3)
+        for x in range(3, 96, 8):
+            x += r.randrange(-2, 3)
+            c.px(x, 2, "#dfe9f7"); c.px(x - 1, 1, "#dfe9f7"); c.px(x + 1, 1, "#dfe9f7")
+            if r.random() < .5:
+                c.px(x + r.choice((-2, 2)), 0, "#b8cbe6")
+        return c
+    save("splash", [("a", splash(1)), ("b", splash(2))])
 
     def firework(col, hi, big):
         c = Cv(31, 31)
@@ -468,82 +506,102 @@ def weather():
     save("firework", [(f"{n}-{ab}", firework(c, h, ab == "b")) for n, c, h in cols for ab in "ab"])
 
 
-# ---------------------------------------------------------------- far scenery (behind the elevated line)
+# ---------------------------------------------------------------- far scenery: one view behind both street levels
+# The sky runs down to HORIZON, where the bay meets the far shore; the hills stand in front of it, the rowhouses in
+# front of the hills. BASE[sprite] is the sprite row that sits on the horizon; TOP[sprite] is a hill's scene row.
 
+RAIL = [40, 84, 122]                                                 # first row below the wheels, per line
+HORIZON = 50                                                         # the first row below the viaduct's girder
+HILL_BOTTOM = 60                                                     # the rowhouses hide everything from this row down
+BASE, TOP = {}, {}
 WATER, WATER_HI = "#4477a8", "#6d9bc6"
 
 
-def water(c, y, h, r):
-    c.rect(0, y, c.w, h, WATER)
-    for _ in range(c.w // 6):
-        c.rect(r.randrange(c.w - 4), y + r.randrange(h), r.randrange(2, 5), 1, WATER_HI)
-
-
 def skyline():
-    r, c, x = random.Random(11), Cv(256, 28), 0
+    H = 36                                                            # tops show above the viaduct, feet on the far shore
+    r, c, x = random.Random(11), Cv(256, H), 0
     while x < 256:
         w = r.randrange(10, 24)
         if 256 - x - w < 9:
             w = 256 - x
-        h, wall = r.randrange(8, 25), r.choice(["#7f93b5", "#6f84a8", "#8ea1c0", "#64799d"])
-        c.rect(x, 28 - h, w, h, wall); c.rect(x, 28 - h, 1, h, tone(wall, 1.12)); c.rect(x + w - 1, 28 - h, 1, h, tone(wall, .85))
-        c.rect(x, 28 - h, w, 1, tone(wall, 1.12))
-        for wy in range(28 - h + 2, 27, 3):
+        h, wall = r.randrange(17, 34), r.choice(["#7f93b5", "#6f84a8", "#8ea1c0", "#64799d"])
+        c.rect(x, H - h, w, h, wall); c.rect(x, H - h, 1, h, tone(wall, 1.12)); c.rect(x + w - 1, H - h, 1, h, tone(wall, .85))
+        c.rect(x, H - h, w, 1, tone(wall, 1.12))
+        for wy in range(H - h + 2, H - 1, 3):
             for wx in range(x + 2, x + w - 2, 3):
                 q = r.random()
                 if q < .55:
                     c.px(wx, wy, WIN if q < .3 else tone(wall, .72))
         if r.random() < .35:
-            c.rect(x + w // 2, 28 - h - 3, 1, 3, tone(wall, .8))
+            c.rect(x + w // 2, H - h - 3, 1, 3, tone(wall, .8))
         elif r.random() < .4:
-            c.rect(x + 2, 28 - h - 2, w - 4, 2, tone(wall, .92))
+            c.rect(x + 2, H - h - 2, w - 4, 2, tone(wall, .92))
         x += w
     save("skyline-tile", c, phased=True)
+    BASE["skyline-tile"] = H
+
+    r, c = random.Random(3), Cv(192, 8)                               # the bay, along the horizon
+    c.rect(0, 0, 192, 8, WATER); c.rect(0, 0, 192, 1, tone(WATER, .88))
+    for _ in range(40):
+        c.rect(r.randrange(188), r.randrange(1, 8), r.randrange(2, 5), 1, WATER_HI)
+    save("bay", c, phased=True)
+    BASE["bay"] = 0
+
+
+def sag(x, x_top, x_end, y_top, y_end):
+    """A side-span cable: steep at the tower top, flattening into the deck, so it hangs below the straight line."""
+    t = (x - x_top) / (x_end - x_top)
+    return y_end - (y_end - y_top) * (1 - t) ** 2
 
 
 def goldengate():
-    r, c = random.Random(1), Cv(200, 36)
+    WY = HORIZON - 5                                                  # waterline row; the deck stays above the viaduct
+    c = Cv(200, WY + 3)
     RD, RH, RS = "#c5452f", "#e0624a", "#9c3324"
-    water(c, 31, 5, r)
-    c.poly([(0, 31), (0, 11), (8, 9), (20, 15), (30, 23), (40, 31)], "#5f7d58")
-    c.poly([(0, 31), (0, 20), (10, 22), (22, 27), (30, 31)], "#4f6b4a")
-    c.poly([(182, 31), (190, 26), (200, 24), (200, 31)], "#6b8560")
-    t1, t2, mid = 56, 142, 100
-    for x in range(12, 190):                                         # main cable, then suspenders down to the deck
+    c.poly([(0, WY + 3), (0, 11), (8, 9), (20, 15), (30, 23), (40, 31), (50, 42), (58, WY + 3)], "#5f7d58")
+    c.poly([(0, WY + 3), (0, 20), (10, 22), (22, 27), (30, 33), (40, 44), (46, WY + 3)], "#4f6b4a")
+    c.poly([(164, WY + 3), (174, 40), (182, 31), (190, 26), (200, 24), (200, WY + 3)], "#6b8560")
+    c.poly([(176, WY + 3), (184, 39), (192, 32), (200, 30), (200, WY + 3)], "#57704f")
+    t1, t2, side, top, deck = 62, 148, 24, 2, 24                      # towers 4 wide; side spans a quarter of the main
+    mid, half = (t1 + 4 + t2) / 2, (t2 - t1 - 4) / 2
+    for x in range(t1 - side, t2 + 4 + side):                         # cable, then suspenders down to the deck
         if x < t1:
-            y = 2 + 22 * ((t1 + 1 - x) / (t1 - 11)) ** 1.25
-        elif x > t2 + 3:
-            y = 2 + 22 * ((x - t2 - 2) / (188 - t2 - 2)) ** 1.25
-        else:
-            y = 23 - 21 * ((x - mid - 1.5) / (mid - t1 - .5)) ** 2
-        y = max(2, round(y))
-        if x % 5 == 0 and y < 24:
-            c.rect(x, y + 1, 1, 24 - y, "#d98a78")
-        c.px(x, y, RD); c.px(x, min(y + 1, 24), RD)
-    c.rect(10, 25, 180, 2, RS); c.rect(10, 25, 180, 1, RD)
+            y = sag(x + .5, t1, t1 - side, top, deck)
+        elif x >= t2 + 4:
+            y = sag(x + .5, t2 + 4, t2 + 4 + side, top, deck)
+        else:                                                         # main span: parabola down to just above the deck
+            y = deck - 1 - (deck - 1 - top) * ((x + .5 - mid) / half) ** 2
+        y = max(top, round(y))
+        if x % 5 == 0 and y < deck:
+            c.rect(x, y + 1, 1, deck - y, "#d98a78")
+        c.px(x, y, RD); c.px(x, min(y + 1, deck), RD)
+    c.rect(10, deck + 1, 180, 2, RS); c.rect(10, deck + 1, 180, 1, RD)
     for tx in (t1, t2):
-        c.rect(tx, 1, 4, 30, RD); c.rect(tx, 1, 1, 30, RH); c.rect(tx + 3, 1, 1, 30, RS)
-        for by in (4, 10, 16, 21):
+        c.rect(tx, 1, 4, WY, RD); c.rect(tx, 1, 1, WY, RH); c.rect(tx + 3, 1, 1, WY, RS)
+        for by in (4, 10, 16, 21, 32, 39):
             c.rect(tx, by, 4, 1, RS)
-        c.rect(tx - 1, 0, 6, 1, RH); c.rect(tx - 1, 30, 6, 1, "#8d8468")
+        c.rect(tx - 1, 0, 6, 1, RH)
+        c.rect(tx - 2, WY - 2, 8, 5, "#8d8468"); c.rect(tx - 2, WY - 2, 8, 1, "#b9b2a2")
     save("goldengate", c, phased=True)
+    BASE["goldengate"] = WY
 
-    s = Cv(36, 10)
-    water(s, 5, 5, r)
+    s = Cv(36, 9)                                                     # sea lions on a small pier
     s.rect(4, 4, 28, 2, "#8a6b4a"); s.rect(4, 4, 28, 1, "#a8875f")
     for px_ in (6, 17, 29):
         s.rect(px_, 6, 1, 3, "#5c4630")
     for x, up in ((7, 1), (15, 2), (23, 1)):
         s.rect(x, 2, 5, 2, "#6b4a35"); s.rect(x + 4, 2 - up, 2, up + 1, "#7d5a42"); s.px(x + 5, 2 - up, "#4a3224"); s.px(x - 1, 3, "#6b4a35")
     save("sealions", s, phased=True)
+    BASE["sealions"] = 0                                              # lions just under the girder, pier out on the water
 
 
 def baybridge():
-    r, c = random.Random(6), Cv(200, 34)
+    WY = HORIZON - 7
+    c = Cv(200, WY + 3)
     T, TH, TS = "#8b94a6", "#aab3c2", "#6d7488"
-    water(c, 29, 5, r)
-    c.poly([(176, 29), (182, 20), (192, 16), (200, 18), (200, 29)], "#5f7d58"); c.poly([(180, 29), (188, 23), (200, 22), (200, 29)], "#4f6b4a")
-    c.rect(0, 22, 8, 7, "#9aa2b5"); c.rect(0, 22, 8, 1, "#c5cbd8")
+    c.poly([(164, WY + 3), (170, 40), (176, 29), (182, 20), (192, 16), (200, 18), (200, WY + 3)], "#5f7d58")
+    c.poly([(172, WY + 3), (180, 30), (188, 23), (200, 22), (200, WY + 3)], "#4f6b4a")
+    c.rect(0, 22, 8, WY - 19, "#9aa2b5"); c.rect(0, 22, 8, 1, "#c5cbd8"); c.rect(7, 23, 1, WY - 20, "#7d859a")
     towers, anchor = (30, 74, 118, 162), 96
     pts = [(6, 22)] + [(t + 1, 3) for t in towers[:2]] + [(anchor, 21)] + [(t + 1, 3) for t in towers[2:]] + [(178, 22)]
 
@@ -553,8 +611,7 @@ def baybridge():
                 if ya == yb:                                         # tower to tower: parabola sagging to the deck
                     m, hw = (xa + xb) / 2, (xb - xa) / 2
                     return 20 - 17 * ((x - m) / hw) ** 2
-                t = (x - xa) / (xb - xa)
-                return ya + (yb - ya) * (t ** 1.3 if yb > ya else 1 - (1 - t) ** 1.3)
+                return sag(x, xa, xb, ya, yb) if ya < yb else sag(x, xb, xa, yb, ya)
         return None
     for x in range(6, 179):
         y = round(cable(x))
@@ -563,65 +620,41 @@ def baybridge():
         c.px(x, y, T)
     c.rect(4, 22, 176, 1, TH); c.rect(4, 23, 176, 1, TS); c.rect(4, 24, 176, 1, T)
     for tx in towers:
-        c.rect(tx, 2, 3, 27, T); c.rect(tx, 2, 1, 27, TH)
-        for by in range(5, 21, 4):
+        c.rect(tx, 2, 3, WY - 1, T); c.rect(tx, 2, 1, WY - 1, TH)
+        for by in range(5, WY - 3, 4):
             c.px(tx + 1, by, TS)
-    c.rect(anchor - 2, 19, 5, 10, "#9aa2b5"); c.rect(anchor - 2, 19, 1, 10, "#c5cbd8")
+        c.rect(tx - 1, WY - 2, 5, 5, "#9aa2b5"); c.rect(tx - 1, WY - 2, 5, 1, "#c5cbd8")
+    c.rect(anchor - 2, 19, 5, WY - 16, "#9aa2b5"); c.rect(anchor - 2, 19, 1, WY - 16, "#c5cbd8")
     save("baybridge", c, phased=True)
+    BASE["baybridge"] = WY
 
 
 def towers():
-    c, wall = Cv(23, 40), "#d7dbe2"                                   # Transamerica Pyramid
-    c.rect(11, 0, 1, 6, "#aab2c0")
-    for y in range(6, 40):
-        hw = .5 + (y - 6) * 10 / 34
-        x0, x1 = round(11.5 - hw), round(11.5 + hw)
+    H = HORIZON - 1
+    c, wall = Cv(27, H), "#d7dbe2"                                    # Transamerica Pyramid
+    c.rect(13, 0, 1, 6, "#aab2c0")
+    for y in range(6, H):
+        hw = .5 + (y - 6) * 12.5 / (H - 6)
+        x0, x1 = round(13.5 - hw), round(13.5 + hw)
         c.rect(x0, y, x1 - x0, 1, wall if y % 2 else "#a7b1c2")
         c.px(x1 - 1, y, "#8f9bb0")
-        if 14 <= y <= 23:
+        if 16 <= y <= 27:
             c.px(x0 - 1, y, "#c3c9d4"); c.px(x1, y, "#9aa6ba")
-    for x, y in ((9, 21), (13, 27), (8, 31), (15, 33), (11, 35), (6, 37), (17, 37)):
+    for x, y in ((11, 21), (15, 27), (10, 31), (17, 33), (13, 35), (8, 39), (19, 41), (12, 45), (16, 49)):
         c.px(x, y, WIN)
     save("transamerica", c, phased=True)
+    BASE["transamerica"] = H
 
-    c, G, GH, GS = Cv(16, 41), "#8fb7d6", "#b9d8ec", "#6a94b8"        # Salesforce Tower
+    c, G, GH, GS = Cv(16, H + 1), "#8fb7d6", "#b9d8ec", "#6a94b8"     # Salesforce Tower
     for y, w in enumerate((4, 6, 8, 10, 10)):
         c.rect(8 - w // 2, y, w, 1, WIN if y < 4 else GH)
-    c.rect(2, 5, 12, 36, G); c.rect(2, 5, 3, 36, GH); c.rect(11, 5, 3, 36, GS)
-    for y in range(7, 41, 3):
+    c.rect(2, 5, 12, H - 4, G); c.rect(2, 5, 3, H - 4, GH); c.rect(11, 5, 3, H - 4, GS)
+    for y in range(7, H + 1, 3):
         c.rect(2, y, 12, 1, "#7ea8c9")
-    for x, y in ((6, 12), (9, 18), (5, 24), (8, 30), (10, 35)):
+    for x, y in ((6, 12), (9, 18), (5, 24), (8, 30), (10, 35), (6, 41), (9, 47)):
         c.px(x, y, WIN)
     save("salesforce", c, phased=True)
-
-    r, c = random.Random(4), Cv(64, 32)                               # Coit Tower on Telegraph Hill
-    c.poly([(0, 32), (6, 24), (20, 17), (33, 15), (46, 18), (58, 26), (64, 32)], "#5b7f52")
-    for _ in range(9):
-        x = r.randrange(6, 56)
-        c.ell(x, c.top(x) + 4 + r.randrange(0, 4), 4, 2.5, "#466b45", {"#5b7f52"})
-    for x in (10, 18, 44, 51, 25):
-        y = c.top(x) + 3
-        c.rect(x, y, 3, 2, "#ece6d6"); c.rect(x, y - 1, 3, 1, "#b5654a"); c.px(x + 1, y + 1, WIN)
-    c.rect(30, 3, 6, 13, "#ece6d6"); c.rect(31, 3, 1, 13, "#f8f4ea"); c.rect(33, 4, 1, 12, "#d2cab6"); c.rect(35, 3, 1, 13, "#bdb6a2")
-    c.rect(29, 2, 8, 1, "#f8f4ea"); c.rect(30, 4, 6, 2, "#ece6d6")
-    for x in (31, 33):
-        c.px(x, 5, "#8d8468")
-    save("coit", c, phased=True)
-
-    c = Cv(48, 40)                                                    # Sutro Tower on its hill
-    c.poly([(0, 40), (8, 31), (20, 27), (32, 28), (42, 33), (48, 40)], "#6b7f5a"); c.poly([(0, 40), (12, 34), (30, 33), (48, 40)], "#586b4b")
-    band = lambda y: "#d2553f" if (y // 3) % 2 == 0 else "#eef1f6"
-    for (xa, ya, xb, yb) in ((18, 27, 22, 15), (30, 27, 26, 15), (22, 15, 20, 6), (26, 15, 28, 6)):
-        n = abs(yb - ya)
-        for i in range(n + 1):
-            x, y = round(xa + (xb - xa) * i / n), round(ya + (yb - ya) * i / n)
-            c.px(x, y, band(y)); c.px(x + 1, y, band(y))
-    for x0, y, w in ((19, 6, 12), (21, 10, 8), (22, 15, 6), (20, 21, 10)):
-        c.rect(x0, y, w, 1, "#eef1f6")
-    for x, y0 in ((20, 2), (24, 0), (28, 2)):
-        for y in range(y0, 6):
-            c.px(x, y, band(y + 1))
-    save("sutro", c, phased=True)
+    BASE["salesforce"] = H + 1
 
     c = Cv(46, 22)                                                    # six jets in a delta
     for x, y in ((36, 10), (28, 6), (28, 14), (20, 2), (20, 10), (20, 18)):
@@ -630,16 +663,117 @@ def towers():
     save("jets", c)
 
 
+# ---------------------------------------------------------------- hills (behind the rowhouses, in front of the bay)
+
+GRASS, GRASS_LO, GRASS_HI, PATH = "#5b7f52", "#466b45", "#7a9c62", "#b9b79c"
+HOUSE = ["#e8a0a8", "#f2d08a", "#9fd3c7", "#b9a6e0", "#a8c8f0", "#f4b183", "#e9c7a0", "#c9d8a0", "#f6efe2"]
+ROOF = ["#6b5a7a", "#8a4b3c", "#59627c", "#7a5a33"]
+
+
+def hillside(w, top, prof, seed, wild=0):
+    """A hill of stacked little houses, trees and stairways. `top` is the scene row of the sprite's first row and
+    prof(x) the ground's scene row; ground above scene row `wild` stays green. -> (canvas, ground row per column)"""
+    r, c = random.Random(seed), Cv(w, HILL_BOTTOM - top)
+    g = [min(c.h, max(0, round(prof(x) - top))) for x in range(w)]
+    for x in range(w):
+        c.rect(x, g[x], 1, c.h - g[x], GRASS)
+        c.px(x, g[x], GRASS_HI)
+    for _ in range(w // 6):
+        x = r.randrange(w)
+        c.ell(x, g[x] + r.randrange(3, 16), r.randrange(3, 8), r.randrange(1, 3), GRASS_LO, {GRASS})
+
+    def tree(x, yb):
+        if r.random() < .4:                                            # cypress
+            c.rect(x + 1, yb - 5, 1, 5, "#2a6b45"); c.rect(x, yb - 3, 1, 3, "#226b3f"); c.px(x + 2, yb - 2, "#226b3f")
+        else:
+            c.ell(x + 2, yb - 2.5, 2.4, 2.2, "#2f8a52"); c.px(x + 1, yb - 4, "#4fb873"); c.px(x + 2, yb - 1, "#226b3f")
+
+    for yb in range(c.h - 1 - seed % 3, 3, -5):                        # terraces, lowest first
+        x = r.randrange(0, 5)
+        while x < w - 7:
+            hw, hh = r.randrange(4, 7), r.randrange(3, 5)
+            on_hill = all(g[xx] <= yb - 1 for xx in range(x, x + hw))
+            crest = min(g[x:x + hw]) > yb - hh - 4                     # only sky above: keep the skyline calm
+            q = r.random()
+            if not on_hill:
+                pass
+            elif yb + top < wild or q > .78 or (crest and q > .45):
+                tree(x, yb)
+            elif q < .66:
+                wall, roof = r.choice(HOUSE), r.choice(ROOF)
+                c.rect(x, yb - hh, hw, hh, wall); c.rect(x + hw - 1, yb - hh, 1, hh, tone(wall, .82))
+                c.rect(x, yb - hh - 1, hw, 1, roof)
+                if hw % 2 and r.random() < .6:
+                    c.rect(x + 1, yb - hh - 2, hw - 2, 1, roof)
+                win = WIN if r.random() < .5 else DARKWIN              # same glass in both windows and a door at
+                c.px(x + 1, yb - hh + 1, win)                          # one side, or the house reads as a face
+                if hw > 4:
+                    c.px(x + 3, yb - hh + 1, win)
+                c.px(x + hw - 2, yb - 1, tone(wall, .55))
+            else:                                                      # a stairway up to the next terrace
+                for i in range(5):
+                    c.px(x + i, yb - i, PATH); c.px(x + i + 1, yb - i, PATH)
+            x += hw + r.randrange(1, 4)
+    return c, g
+
+
+def hills():
+    def put(name, c, top):
+        save(name, c, phased=True)
+        TOP[name] = top
+
+    def low(x):                                                       # a rolling hillside, tileable; its valleys show the bay
+        u = math.tau * x / 256
+        return 51.5 + 6.5 * math.cos(u - math.tau * 230 / 256) + 2 * math.sin(3 * u + 1)
+    put("hill-low", hillside(256, 42, low, 7)[0], 42)
+
+    w, cx = 176, 88                                                   # Sutro Tower's hill: crests above the viaduct
+    c, g = hillside(w, 2, lambda x: 62 - 32 * math.sin(math.pi * x / w) ** 1.15 + 1.2 * math.sin(x / 7), 5, wild=37)
+    band = lambda y: "#d2553f" if (y // 3) % 2 == 0 else "#eef1f6"
+    ox, oy = cx - 24, g[cx] - 26                                      # the tower's feet stand on the crest
+    for (xa, ya, xb, yb) in ((18, 27, 22, 15), (30, 27, 26, 15), (22, 15, 20, 6), (26, 15, 28, 6)):
+        n = abs(yb - ya)
+        for i in range(n + 1):
+            x, y = round(xa + (xb - xa) * i / n), round(ya + (yb - ya) * i / n)
+            c.px(ox + x, oy + y, band(y)); c.px(ox + x + 1, oy + y, band(y))
+    for x0, y, bw in ((19, 6, 12), (21, 10, 8), (22, 15, 6), (20, 21, 10)):
+        c.rect(ox + x0, oy + y, bw, 1, "#eef1f6")
+    for x, y0 in ((20, 2), (24, 0), (28, 2)):
+        for y in range(y0, 6):
+            c.px(ox + x, oy + y, band(y + 1))
+    put("sutro", c, 2)
+
+    w, cx = 150, 84                                                   # Telegraph Hill with Coit Tower: steep on the bay side
+    prof = lambda x: 62 - 31 * math.sin(math.pi * (x / w) ** 1.25) ** 1.1 + 1.1 * math.sin(x / 5)
+    c, g = hillside(w, 14, prof, 4, wild=36)
+    ox, oy = cx - 33, g[cx] - 15
+    R = lambda x, y, rw, rh, col: c.rect(ox + x, oy + y, rw, rh, col)
+    R(30, 3, 6, 13, "#ece6d6"); R(31, 3, 1, 13, "#f8f4ea"); R(33, 4, 1, 12, "#d2cab6"); R(35, 3, 1, 13, "#bdb6a2")
+    R(29, 2, 8, 1, "#f8f4ea"); R(30, 4, 6, 2, "#ece6d6")
+    for x in (31, 33):
+        c.px(ox + x, oy + 5, "#8d8468")
+    put("coit", c, 14)
+
+
 # ---------------------------------------------------------------- near scenery
 
 def tiles():
-    c = Cv(192, 44)                                                   # viaduct: rail, deck, two piers
-    c.rect(0, 0, 192, 1, "#c9cfda"); c.rect(0, 1, 192, 1, "#dfe4ee"); c.rect(0, 2, 192, 2, "#b9bfcc"); c.rect(0, 4, 192, 1, "#6d7488")
+    c = Cv(192, 44)                                                   # viaduct: rail, deck, braced steel girder, two piers
+    ST, STH, STL = "#56607a", "#7d87a0", "#3f4860"
+    c.rect(0, 0, 192, 1, "#c9cfda"); c.rect(0, 1, 192, 1, "#dfe4ee"); c.rect(0, 2, 192, 2, "#b9bfcc")
     for x in range(0, 192, 8):
         c.px(x, 0, "#8e96aa")
+    c.rect(0, 4, 192, 1, STL); c.rect(0, 5, 192, 4, ST); c.rect(0, 9, 192, 1, STL)
+    for x in range(0, 192, 6):                                         # per 6 px panel: a stiffener, then an X brace
+        c.rect(x, 5, 1, 4, STL)
+        for i in range(4):
+            c.px(x + 1 + i, 5 + i, STH); c.px(x + 4 - i, 5 + i, STH)
     for x in (30, 126):
-        c.rect(x, 5, 6, 39, "#9aa2b5"); c.rect(x, 5, 2, 39, "#c5cbd8"); c.rect(x + 5, 5, 1, 39, "#7d859a")
-        c.rect(x - 5, 5, 16, 2, "#aab1c2"); c.rect(x - 3, 7, 12, 1, "#8e96aa"); c.rect(x - 1, 42, 8, 2, "#8e96aa")
+        c.rect(x, 10, 6, 34, "#9aa2b5"); c.rect(x, 10, 2, 34, "#c5cbd8"); c.rect(x + 5, 10, 1, 34, "#7d859a")
+        for i, reach in enumerate((9, 6, 4, 3, 2)):                    # arched brackets up to the girder
+            c.rect(x - reach, 10 + i, reach, 1, ST); c.rect(x + 6, 10 + i, reach, 1, ST)
+            c.px(x - reach, 10 + i, STL); c.px(x + 5 + reach, 10 + i, STL)
+        c.rect(x - 1, 42, 8, 2, "#8e96aa")
     save("viaduct", c, phased=True)
 
     c = Cv(192, 3)                                                    # street with embedded rail
@@ -647,6 +781,15 @@ def tiles():
     for x in range(0, 192, 12):
         c.rect(x, 1, 5, 1, "#f2c14e")
     save("street", c, phased=True)
+
+    r, c = random.Random(14), Cv(192, 3)                              # wet shine on the street while it rains
+    for _ in range(30):
+        x, y = r.randrange(192), r.randrange(1, 3)
+        for i in range(r.randrange(3, 9)):
+            c.px((x + i) % 192, y, "#7c8db5")
+    for _ in range(12):
+        c.px(r.randrange(192), r.randrange(0, 2), "#c9d6ee")
+    save("wet-street", c, phased=True)
 
     r, c = random.Random(9), Cv(192, 6)                               # ground cross-section
     c.rect(0, 0, 192, 6, "#5a4636"); c.rect(0, 0, 192, 1, "#7a6048")
@@ -673,18 +816,6 @@ TRIM = "#f6efe2"
 
 def window(c, x, y, w, h, r):
     c.rect(x, y, w, h, WIN if r.random() < .6 else DARKWIN)
-
-
-def backdrop(c, r):
-    """The city further back, seen over the roofs under the viaduct."""
-    c.rect(0, 0, c.w, c.h, "#7384a8")
-    x = 0
-    while x < c.w:
-        w, h, col = r.randrange(6, 13), r.randrange(4, 15), r.choice(["#7f90b3", "#6a7ba0", "#8798ba"])
-        c.rect(x, 19 - h, w, h + 20, col)
-        for _ in range(w * h // 12):
-            c.px(x + r.randrange(1, max(2, w - 1)), 19 - h + r.randrange(1, h), WIN if r.random() < .45 else "#5d6d92")
-        x += w
 
 
 def gable(c, x, w, h, wall, door, r, B=39):
@@ -751,23 +882,22 @@ def shop(c, h, wall, awning, sign, door, r, bakery=False, B=39):
 
 
 def lots():
-    def lot(seed, fn):
+    def lot(seed, fn):                                                # transparent above the roofs: the hills show there
         r, c = random.Random(seed), Cv(40, 39)
-        backdrop(c, r)
         fn(c, r)
         return c
     plan = [
-        lambda c, r: (gable(c, 0, 20, 30, "#e8a0a8", "#7a3a48", r), gable(c, 20, 20, 27, "#f2d08a", "#35506e", r)),
-        lambda c, r: (flat(c, 0, 20, 34, "#9fd3c7", "#7a3a48", r), flat(c, 20, 20, 30, "#b9a6e0", "#3b2a2a", r)),
+        lambda c, r: (gable(c, 0, 20, 28, "#e8a0a8", "#7a3a48", r), gable(c, 20, 20, 26, "#f2d08a", "#35506e", r)),
+        lambda c, r: (flat(c, 0, 20, 31, "#9fd3c7", "#7a3a48", r), flat(c, 20, 20, 28, "#b9a6e0", "#3b2a2a", r)),
         lambda c, r: shop(c, 28, "#e6e0c8", ("#2f7de1", "#f6efe2"), ("#22344a", "#f2c14e"), "#35506e", r),
-        lambda c, r: (gable(c, 0, 20, 28, "#a8c8f0", "#b5392f", r), gable(c, 20, 20, 31, "#f4b183", "#2f5d4a", r)),
-        lambda c, r: (flat(c, 0, 22, 34, "#e9c7a0", "#2f5d4a", r), gable(c, 22, 18, 26, "#c9d8a0", "#7a3a48", r)),
+        lambda c, r: (gable(c, 0, 20, 26, "#a8c8f0", "#b5392f", r), gable(c, 20, 20, 29, "#f4b183", "#2f5d4a", r)),
+        lambda c, r: (flat(c, 0, 22, 31, "#e9c7a0", "#2f5d4a", r), gable(c, 22, 18, 26, "#c9d8a0", "#7a3a48", r)),
+        lambda c, r: shop(c, 28, "#f1dcc0", ("#d9423a", "#f6efe2"), ("#f6efe2", "#7a5a33"), "#7a3a48", r, bakery=True),
     ]
-    t = Cv(200, 39)
+    t = Cv(240, 39)                                                   # six lots; the last is the sourdough bakery
     for i, fn in enumerate(plan):
         t.blit(lot(30 + i, fn), i * 40, 0)
     save("rowhouses", t, phased=True)
-    save("bakery", lot(40, lambda c, r: shop(c, 28, "#f1dcc0", ("#d9423a", "#f6efe2"), ("#f6efe2", "#7a5a33"), "#7a3a48", r, bakery=True)), phased=True)
 
 
 def street_props():
@@ -795,6 +925,9 @@ def street_props():
     save("waymo", c.outline(), phased=True, trim=True)
 
 
+BOARD_H = 18                                                         # three rows of 6: room under the bottom row's text
+
+
 def ferry():
     S, SH, SD, DK = "#d9d2c0", "#efe9d9", "#b9b29d", "#8d8468"
     c = Cv(128, 39)                                                   # arcade wing; x=0 is the outer end
@@ -807,7 +940,7 @@ def ferry():
         if k >= 4:
             c.rect(x + 5, 6, 7, 8, DK); c.rect(x + 6, 7, 5, 6, WIN); c.rect(x + 8, 7, 1, 6, DK)
     c.rect(0, 16, 128, 1, SD); c.rect(0, 36, 128, 3, SD); c.rect(0, 36, 128, 1, SH)
-    c.rect(1, 0, 62, 16, "#3a3f52"); c.rect(2, 0, 60, 15, "#0d0f14")   # departure board frame; the mod draws the rows
+    c.rect(1, 0, 62, BOARD_H + 1, "#3a3f52"); c.rect(2, 0, 60, BOARD_H, "#0d0f14")   # departure board frame; the mod draws the rows
     save("ferry-wing", c, phased=True, flip=True)
 
     S = "#e6e0d0"
@@ -986,42 +1119,42 @@ def seasons():
 
 # ---------------------------------------------------------------- scene placement (art px; see README for the fields)
 
-RAIL = [40, 84, 122]                                                 # first row below the wheels, per line
-HORIZON = 41
-
-
 def scene():
     h = lambda key: SHEETS[key]["h"]
     w = lambda key: SHEETS[key]["w"]
     it = lambda sprite, anchor, x, y, stage, **kw: {"sprite": sprite, "anchor": anchor, "x": x, "y": y, "stage": stage, **kw}
     on = lambda sprite, line: RAIL[line] - h(sprite)                 # y that stands a sprite on a line's rail
+    shore = lambda sprite, anchor, x, **kw: it(sprite, anchor, x, HORIZON - BASE[sprite], "far", **kw)
+    hill = lambda sprite, anchor, x, **kw: it(sprite, anchor, x, TOP[sprite], "back", **kw)
     far, back, fore = [], [], []
 
     clouds = (("a", "left", 180, 4), ("b", "right", 230, 7), ("c", "center", -270, 2),
-              ("a", "center", 150, 9), ("b", "left", 430, 1), ("c", "right", 60, 3))
+              ("a", "center", 150, 12), ("b", "left", 430, 1), ("c", "right", 60, 15))
     far += [it(f"cloud.{f}", a, x, y, "far", show=f"cloud:{n + 1}") for n, (f, a, x, y) in enumerate(clouds)]
     far += [it("jets", "center", 170, 1, "far", show="season:fleetweek")]
-    far += [it("skyline-tile", "tile", 0, HORIZON - h("skyline-tile"), "far")]
-    far += [it("goldengate", "left", 126, HORIZON - h("goldengate"), "far", minW=900),
-            it("sealions", "left", 322, HORIZON - h("sealions"), "far", minW=900),
-            it("baybridge", "right", 126, HORIZON - h("baybridge"), "far", minW=900),
-            it("sutro", "left", 368, HORIZON - h("sutro"), "far", minW=1100),
-            it("coit", "right", 322, HORIZON - h("coit"), "far", minW=1100),
-            it("transamerica", "center", -168, HORIZON - h("transamerica"), "far"),
-            it("salesforce", "center", 142, HORIZON - h("salesforce"), "far")]
+    far += [shore("skyline-tile", "tile", 0), shore("bay", "tile", 0),
+            shore("goldengate", "left", 126, minW=900),
+            shore("sealions", "left", 200, minW=900),
+            shore("baybridge", "right", 126, minW=900),
+            shore("transamerica", "center", -170),
+            shore("salesforce", "center", 142)]
     for color, x, y in (("red", -112, -3), ("gold", 48, 3), ("blue", 186, -6)):
         far += [{"frames": [f"firework.{color}-a", f"firework.{color}-b"], "anchor": "center", "x": x, "y": y, "stage": "far",
                  "show": "party", "frameMs": 450}]
 
-    under = RAIL[0] + 5                                              # first row below the viaduct deck
-    back += [it("rowhouses", "tile", 0, under, "back"),
-             it("bakery", "left", 200, under, "back"),
-             it("lunar", "tile", 0, under, "back", show="season:lunar"),
-             it("stringlights", "tile", 0, under, "back", show="season:winter"),
-             it("banner-newyear", "left", 250, under + 2, "back", show="season:newyear"),
-             it("banner-newyear", "right", 250, under + 2, "back", show="season:newyear"),
+    under = RAIL[0] + 5                                              # first row below the deck slab: buildings start here
+    girder = RAIL[0] + 10                                            # first row below the viaduct's girder
+    back += [hill("hill-low", "tile", 0),
+             hill("sutro", "left", 270, minW=1100),
+             hill("coit", "right", 276, minW=1100),
+             it("rowhouses", "tile", 0, under, "back"),
+             it("lunar", "tile", 0, girder, "back", show="season:lunar"),
+             it("stringlights", "tile", 0, girder, "back", show="season:winter"),
+             it("banner-newyear", "left", 250, girder + 2, "back", show="season:newyear"),
+             it("banner-newyear", "right", 250, girder + 2, "back", show="season:newyear"),
              it("viaduct", "tile", 0, RAIL[0], "back"),
              it("street", "tile", 0, RAIL[1], "back"),
+             it("wet-street", "tile", 0, RAIL[1], "back", show="rain"),
              it("ground", "tile", 0, RAIL[1] + 3, "back"),
              it("tunnel", "tile", 0, RAIL[2] - 29, "back")]
     back += [it("tree.plain", "left", 146, on("tree.plain", 1), "back"),
@@ -1053,6 +1186,7 @@ def scene():
         for x in (136, 338):
             fore += [it("lamp", anchor, x, on("lamp", 1), "fore"),
                      it("pride-flag", anchor, x + (3 if anchor == "left" else -5), on("lamp", 1) + 3, "fore", show="season:pride")]
+    coco = {"x": 5, "y": on("coconut.sit", 1)}                       # right of the door; fits between two stopped trains
 
     return {
         "h": 125,
@@ -1061,12 +1195,14 @@ def scene():
         "center": {
             "tower": 8,
             "clock": {"x": -6, "y": 8},
-            "coconut": {"x": 6, "y": on("coconut.sit", 1)},
-            "boards": [{"x": wing + 2, "y": under, "w": 60, "h": 15}, {"x": 9 + w("ferry-wing") - 62, "y": under, "w": 60, "h": 15}],
+            "coconut": coco,
+            "zzz": {"x": coco["x"] + 11, "y": coco["y"] - 5},
+            "boards": [{"x": wing + 2, "y": under, "w": 60, "h": BOARD_H}, {"x": 9 + w("ferry-wing") - 62, "y": under, "w": 60, "h": BOARD_H}],
             "signs": [{"x": -30, "y": 24}, {"x": -30, "y": 47}, {"x": -30, "y": 102}],
         },
         "sky": {
-            "horizon": HORIZON, "sunArc": 30, "fogY": 12, "lowY": 0, "rainBottom": 87,
+            "horizon": HORIZON, "sunArc": 36, "fogY": 14, "lowY": 0, "fogFrontY": 87 - h("fogfront"), "rainBottom": 87,
+            "splash": [RAIL[0] - h("splash.a"), RAIL[1] - h("splash.a")],
             "bands": {
                 "night":  ["#0b1026", "#101a3a", "#16224a", "#1c2a5a", "#243466", "#2c3d70"],
                 "dawn":   ["#2a2f5e", "#4a3f78", "#8a5a8a", "#d07f7a", "#f2a56c", "#f9d28a"],
@@ -1084,7 +1220,7 @@ def main():
     for f in ASSETS.glob("*.png"):
         f.unlink()
     for draw in (trains, balloons, signals, coconut, dispatcher, clocks, sky_bodies, weather, skyline, goldengate,
-                 baybridge, towers, tiles, lots, street_props, ferry, yards, seasons):
+                 baybridge, towers, hills, tiles, lots, street_props, ferry, yards, seasons):
         draw()
     # frame-qualified lookups for scene(): "sheet.frame" -> the sheet's size
     for name, s in list(SHEETS.items()):

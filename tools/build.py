@@ -1,11 +1,11 @@
 """Compiles assets/*.png into mods/herdr-sfmta/art/*.svg and art.gen.js.
 
     python tools/build.py [--preview docs/preview.png] [--phase day] [--season winter] [--party]
-                          [--cloud 0.5] [--fog 0] [--low 0] [--rain 0] [--width 1146]
+                          [--cloud 0.5] [--fog 0] [--low 0] [--rain 0] [--coconut flag] [--width 1146]
 
 Inputs are assets/sprites.json and assets/scene.json (both written by tools/draw.py).
 """
-import argparse, json, sys
+import argparse, json, math, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -104,9 +104,10 @@ def load(man):
 
 
 def required(scene):
-    keys = [f"{t}.{f}" for pair in scene["trains"] for t in pair for f in ("dark", "lit", "open")]
+    keys = [f"{t}.{f}" for pair in scene["trains"] for t in pair for f in ("dark", "lit", "open", "roll-a", "roll-b")]
     keys += ["balloon.alert", "balloon.parcel", "signal.green", "signal.red", "signal.glow",
-             "coconut.nap", "coconut.sit", "coconut.flag", "sun", "stars", "fog", "lowcloud", "rain.a", "rain.b"]
+             "coconut.nap", "coconut.sit", "coconut.flag", "zzz.a", "zzz.b", "sun", "stars", "fog", "fogfront", "lowcloud",
+             "rain.a", "rain.b", "splash.a", "splash.b"]
     keys += [f"clock-h.{i}" for i in range(12)] + [f"clock-m.{i}" for i in range(12)] + [f"moon.{i}" for i in range(8)]
     return keys
 
@@ -117,8 +118,8 @@ def check(meta, scene):
             die(f"missing sprite '{key}' (referenced by name in the code)")
     for pair in scene["trains"]:
         for t in pair:
-            if not (meta[f"{t}.lit"]["phased"] and meta[f"{t}.lit"]["flip"]):
-                die(f"train sheet '{t}' must be phased and flip")
+            if not meta[f"{t}.lit"]["phased"]:
+                die(f"train sheet '{t}' must be phased")
     for it in scene["items"]:
         for key in it.get("frames") or [it.get("sprite")]:
             if key not in meta:
@@ -143,7 +144,7 @@ def write(man, scene, meta, var):
 
 
 def preview(path, a, man, scene, meta, var):
-    """The scene as draw.js will stack it, with sample trains. Text is drawn after the 2x enlarge."""
+    """The scene as draw.js stacks it, with sample trains. Text is drawn after the 2x enlarge."""
     W, H, ph, c, sky, mid = a.width, scene["h"], a.phase, scene["center"], scene["sky"], a.width // 2
     im = Image.new("RGBA", (W, H), rgb(sky["bands"][ph][0]) + (255,))
     texts = []
@@ -174,7 +175,7 @@ def preview(path, a, man, scene, meta, var):
             if it["stage"] != stage or W < it.get("minW", 0):
                 continue
             show = it.get("show")
-            if show and not (show == "party" and a.party or show == f"season:{a.season}"
+            if show and not (show == "party" and a.party or show == "rain" and a.rain > 0 or show == f"season:{a.season}"
                              or show.startswith("cloud:") and round(a.cloud * 6) >= int(show[6:])):
                 continue
             key = (it.get("frames") or [it["sprite"]])[0]
@@ -193,50 +194,61 @@ def preview(path, a, man, scene, meta, var):
     t = {"day": 0.35, "golden": 0.9, "dusk": 0.3, "night": 0.3, "dawn": 0.9}[ph]
     orb = "sun" if ph in ("day", "golden") else "moon.3"
     if not (a.cloud >= 0.75 or a.fog >= 0.5 or a.rain > 0):
-        import math
         put(orb, round(W * (0.08 + 0.84 * t) - meta[orb]["w"] / 2),
             round(sky["horizon"] - 6 - math.sin(math.pi * t) * sky["sunArc"] - meta[orb]["h"] / 2))
     items("far")
-    veil("#8a93a5", max(0, a.cloud - 0.5) * 0.6, sky["horizon"])
-    if a.low > 0:
-        tile("lowcloud", sky["lowY"], alpha=a.low)
-    if a.fog > 0:
+    if a.fog > 0:                                                      # the far bank; everything else is in front
         tile("fog", sky["fogY"], alpha=min(1, a.fog * 1.1))
     items("back")
 
-    # sample trains: (line, half, stop, frame, balloon, name); stop math is layout.js `stops` with count 1
-    cast = [(0, 0, "mid", "lit", None, "RHEA"), (0, 1, "yard", "dark", None, "MESH"),
-            (1, 0, "signal", "lit", "alert", "ATHENA 4m"), (1, 1, "mid", "lit", None, "QA"),
-            (2, 0, "station", "open", "parcel", "OMP 2m"), (2, 1, "mid", "lit", None, "FOG")]
-    half_w = W // 2
-    mast = round(half_w * 0.55)
+    # sample trains: (line, half, stop, frame, balloon, name). Every train faces right; the stop math is
+    # layout.js `stops` with one train per half.
+    cast = [(0, 0, "mid", "roll-a", None, "RHEA"), (0, 1, "yard", "dark", None, "MESH"),
+            (1, 0, "signal", "lit", "alert", "ATHENA 4m"), (1, 1, "mid", "roll-a", None, "QA"),
+            (2, 0, "station", "open", "parcel", "OMP 2m"), (2, 1, "mid", "roll-a", None, "FOG")]
+    half_w, gap, placed = W // 2, c["tower"] + 20, []
     for line, half, stop, frame, balloon, name in cast:
         sheet, rail = scene["trains"][line][half], scene["lines"][line]["railY"]
         ln, hh = meta[f"{sheet}.lit"]["w"], meta[f"{sheet}.lit"]["h"]
-        yard, station = 4, half_w - (c["tower"] + 14) - ln
-        x = {"yard": yard, "station": station, "signal": max(yard, mast - 2 - ln), "mid": (yard + station) // 2 + 40}[stop]
-        mx = mast
         if half:
-            x, mx = W - x - ln, W - mast - 1
+            first, yard, mast = W - half_w + gap, W - 4 - ln, W - round(half_w * 0.55) - 1
+            station = first
+        else:
+            first, station, mast = 4, half_w - gap - ln, round(half_w * 0.55)
+            yard = first
+        x = {"yard": yard, "station": station, "signal": max(first, mast - 2 - ln), "mid": (yard + station) // 2 + 40}[stop]
         red = stop == "signal"
-        put("signal.red" if red else "signal.green", mx - 2, rail - meta["signal.red"]["h"])
+        put("signal.red" if red else "signal.green", mast - 2, rail - meta["signal.red"]["h"])
         if red:
-            put("signal.glow", mx - 2, rail - meta["signal.red"]["h"])
-        put(f"{sheet}.{frame}", x, rail - hh, flip=half)
-        if balloon:
-            bw = meta[f"balloon.{balloon}"]["w"]
-            put(f"balloon.{balloon}", x - (bw + 2) if half else x + ln + 2, rail - hh - 6)
+            put("signal.glow", mast - 2, rail - meta["signal.red"]["h"])
+        placed.append((frame.startswith("roll"), sheet, frame, x, rail - hh, ln, balloon, name))
+    for rolling, sheet, frame, x, y, ln, balloon, name in sorted(placed, key=lambda p: not p[0]):   # standing trains in front
+        put(f"{sheet}.{frame}", x, y)
+        if balloon:                                                    # above the cab, tail pointing down at it
+            put(f"balloon.{balloon}", x + ln - 6, y - (meta[f"balloon.{balloon}"]["h"] + 1))
         fill = {"alert": "#b3261e", "parcel": "#1f7a3f"}.get(balloon, "#0a0c14")
-        texts.append((name, x + ln / 2, rail - hh - 9, fill, "#ffffff", None))
+        texts.append((name, x + ln / 2, y - 9, fill, "#ffffff", None))
     items("fore")
     put("clock-h.10", mid + c["clock"]["x"], c["clock"]["y"])
     put("clock-m.2", mid + c["clock"]["x"], c["clock"]["y"])
-    put("coconut.flag", mid + c["coconut"]["x"], c["coconut"]["y"])
+    put(f"coconut.{a.coconut}", mid + c["coconut"]["x"], c["coconut"]["y"])
+    if a.coconut == "nap":
+        put("zzz.b", mid + c["zzz"]["x"], c["zzz"]["y"])
+
+    rb = sky["rainBottom"]                                             # weather covers both street levels, not the subway
+    dry = im.crop((0, rb, W, H))
+    veil("#8a93a5", max(0, a.cloud - 0.5) * 0.6, rb)
+    if a.low > 0:
+        tile("lowcloud", sky["lowY"], alpha=min(0.5, a.low))
+    if a.fog > 0:
+        tile("fogfront", sky["fogFrontY"], alpha=min(0.45, a.fog * 0.5))
+        veil("#dfe6ee", a.fog * 0.15, rb)
     if a.rain > 0:
-        dry = im.crop((0, sky["rainBottom"], W, H))                    # the subway stays dry
-        tile("rain.a", 0, alpha=min(0.95, 0.55 + 0.4 * a.rain), bottom=sky["rainBottom"])
-        im.paste(dry, (0, sky["rainBottom"]))
-    veil("#dfe6ee", a.fog * 0.22, sky["rainBottom"])
+        wet = min(0.95, 0.55 + 0.4 * a.rain)
+        tile("rain.a", 0, alpha=wet, bottom=rb)
+        for y in sky["splash"]:
+            tile("splash.a", y, alpha=wet)
+    im.paste(dry, (0, rb))
     for i, s in enumerate(c["signs"]):
         texts.append((f"TAB {i + 1}", mid + s["x"] + 30, s["y"], "#1c345a", "#ffffff", None))
     rows = [("RHEA", "ON TIME", "#ffb000"), ("ATHENA", "DELAYED 4m", "#ff4b3e"), ("OMP", "ARRIVED 2m", "#4be07a")], \
@@ -269,6 +281,7 @@ def main():
     ap.add_argument("--width", type=int, default=1146)
     for w in ("cloud", "fog", "low", "rain"):
         ap.add_argument(f"--{w}", type=float, default=0.34 if w == "cloud" else 0)
+    ap.add_argument("--coconut", default="flag", choices=["nap", "sit", "flag"])
     a = ap.parse_args()
     man = json.loads((ASSETS / "sprites.json").read_text(encoding="utf-8"))
     scene = json.loads((ASSETS / "scene.json").read_text(encoding="utf-8"))
