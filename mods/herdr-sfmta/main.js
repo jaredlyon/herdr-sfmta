@@ -1,5 +1,5 @@
-// herdr-sfmta: a San Francisco railway where every coding agent is a train. Where a train sits is its
-// state: yard = idle, moving = working, red signal = blocked, Ferry Building = done.
+// herdr-sfmta: a San Francisco railway where every coding agent is a train. Trains run left to right and
+// where one stops is its state: yard = idle, crossing the strip = working, red signal = blocked, Ferry Building = done.
 // Layout block props: { demo: true } plays the scripted demo, { demo: "still" } the all-idle scene.
 // world.js decides where trains are; draw.js draws them; this file feeds them Herdr's live data.
 import { View, div } from "gpui-kit";
@@ -8,6 +8,7 @@ import { createWorld, step, trainName } from "./world.js";
 import { scene } from "./draw.js";
 import { lightAt, normalizeReading, fresh, CLEAR } from "./sky.js";
 import { season } from "./calendar.js";
+import { nightOf } from "./crown.js";
 import { demoSnapshot, demoNextChange } from "./demo.js";
 import { SCENE } from "./art.gen.js";
 
@@ -22,7 +23,7 @@ export default class SFMTA extends View {
     this.config = { deviceScale: 1.5, sounds: true, weather: true };
     this.hover = null;
     this.wakeAt = null;
-    this.world = createWorld();
+    this.world = createWorld(this.demo ? { gap: [2000, 5000] } : {}); // short waits so the two-minute demo shows every state
     this.drawn = new Set(); // train ids already on screen: a train's first frame sits at its segment start
     this.t0 = Date.now();
     try { this.weather = JSON.parse(localStorage.getItem(WEATHER) ?? "null"); } catch { this.weather = null; }
@@ -100,7 +101,7 @@ export default class SFMTA extends View {
     const light = lightAt(d);
     const phase = this.demo ? snap.phase : light.phase;
     const weather = this.demo ? snap.weather : (this.config.weather && fresh(this.weather, now)) || CLEAR;
-    // Wake up when the scene next changes on its own (a train arrives, a dwell ends, the party stops).
+    // Wake up when the scene next changes on its own (a leg ends, an off-screen wait ends, the party stops).
     const wake = Math.min(v.nextWake ?? Infinity, this.demo === true ? this.t0 + demoNextChange(now - this.t0) : Infinity);
     if (Number.isFinite(wake) && wake !== this.wakeAt) {
       this.wakeTask?.cancel();
@@ -108,7 +109,7 @@ export default class SFMTA extends View {
       this.wakeTask = cx.timer.after(Math.max(16, wake - now + 5), (cx) => { this.wakeAt = null; cx.notify(); });
     }
     return root.bg(SCENE.sky.bands[phase][0]).children(scene(v, {
-      P, W, H, now, phase, light, weather, season: season(d), clock: { h: d.getHours(), m: d.getMinutes() }, hover: this.hover, ui: this.ui, entering,
+      P, W, H, now, phase, light, weather, season: season(d), night: nightOf(d), clock: { h: d.getHours(), m: d.getMinutes() }, hover: this.hover, ui: this.ui, entering,
     }));
   }
 }

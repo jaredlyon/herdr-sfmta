@@ -107,7 +107,7 @@ def required(scene):
     keys = [f"{t}.{f}" for pair in scene["trains"] for t in pair for f in ("dark", "lit", "open", "roll-a", "roll-b")]
     keys += ["balloon.alert", "balloon.parcel", "signal.green", "signal.red", "signal.glow",
              "coconut.nap", "coconut.sit", "coconut.flag", "zzz.a", "zzz.b", "sun", "stars", "fog", "fogfront", "lowcloud",
-             "rain.a", "rain.b", "splash.a", "splash.b"]
+             "rain.a", "rain.b", "splash.a", "splash.b", "stars-tw.a", "stars-tw.b"]
     keys += [f"clock-h.{i}" for i in range(12)] + [f"clock-m.{i}" for i in range(12)] + [f"moon.{i}" for i in range(8)]
     return keys
 
@@ -172,10 +172,11 @@ def preview(path, a, man, scene, meta, var):
 
     def items(stage):
         for it in scene["items"]:
-            if it["stage"] != stage or W < it.get("minW", 0):
+            if it["stage"] != stage or W < it.get("minW", 0) or "dip" in it:   # a dip shows a lamp going out: not in a still
                 continue
             show = it.get("show")
             if show and not (show == "party" and a.party or show == "rain" and a.rain > 0 or show == f"season:{a.season}"
+                             or show == "lit" and ph in ("dusk", "night", "dawn")
                              or show.startswith("cloud:") and round(a.cloud * 6) >= int(show[6:])):
                 continue
             key = (it.get("frames") or [it["sprite"]])[0]
@@ -190,7 +191,8 @@ def preview(path, a, man, scene, meta, var):
         y0, y1 = sky["horizon"] * i // n, sky["horizon"] * (i + 1) // n
         im.paste(rgb(col) + (255,), (0, y0, W, y1))
     if ph in ("night", "dusk", "dawn"):
-        tile("stars", 0, alpha=1 - a.cloud)
+        for key in ("stars", "stars-tw.a", "stars-tw.b"):
+            tile(key, 0, alpha=1 - a.cloud)
     t = {"day": 0.35, "golden": 0.9, "dusk": 0.3, "night": 0.3, "dawn": 0.9}[ph]
     orb = "sun" if ph in ("day", "golden") else "moon.3"
     if not (a.cloud >= 0.75 or a.fog >= 0.5 or a.rain > 0):
@@ -228,6 +230,7 @@ def preview(path, a, man, scene, meta, var):
             put(f"balloon.{balloon}", x + ln - 6, y - (meta[f"balloon.{balloon}"]["h"] + 1))
         fill = {"alert": "#b3261e", "parcel": "#1f7a3f"}.get(balloon, "#0a0c14")
         texts.append((name, x + ln / 2, y - 9, fill, "#ffffff", None))
+    items("platform")
     items("fore")
     put("clock-h.10", mid + c["clock"]["x"], c["clock"]["y"])
     put("clock-m.2", mid + c["clock"]["x"], c["clock"]["y"])

@@ -15,6 +15,7 @@ SHEETS = {}
 O = "#17131f"                                             # outline for vehicles and characters
 WIN, DARKWIN = "#ffe9a6", "#3b4468"                       # building windows: WIN is glass blue by day (swap)
 LAMP, BAYLIGHT = "#ffe9b0", "#fff3b0"                     # lamp globes and bridge lights, off by day (swap)
+GGLAMP = "#ffd9a0"                                        # Golden Gate deck lamps: deck red by day (swap)
 RED, GREEN, GOLD, BLUE = "#ff4b3e", "#4be07a", "#ffe36b", "#6fb6ff"   # glow colors: never tinted
 LIT = {"win": "#ffeaa8", "hi": "#fff7d6", "head": GOLD, "tail": RED}
 OFF = {"win": "#2a3956", "hi": "#2a3956", "head": "#7a6a3a", "tail": "#6b2a2a"}
@@ -34,6 +35,7 @@ MANIFEST = {
         WIN: {"day": "#5b7fa8", "golden": "#ffd08a"},
         LAMP: {"day": "#e8ecf2", "golden": "#e8ecf2"},
         BAYLIGHT: {"day": "#aab3c2", "golden": "#aab3c2"},
+        GGLAMP: {"day": "#c5452f", "golden": "#c5452f"},
     },
 }
 
@@ -132,6 +134,41 @@ def save(name, art, phased=False, flip=False, trim=False):
     im.save(ASSETS / f"{name}.png")
     SHEETS[name] = {"file": f"{name}.png", "w": w, "h": h, **({"frames": frames} if frames else {}),
                     **({"phased": True} if phased else {}), **({"flip": True} if flip else {})}
+
+
+def lights_out(c, seed, share=1 / 8, color=WIN, off=DARKWIN, whole=True, biggest=40):
+    """Two overlays for a lit sheet, each painting a different `share` of its lights in `off`. A light is a
+    connected patch of `color` (`whole`) or a single pixel; patches over `biggest` px (shopfronts) stay lit."""
+    seen, groups = set(), []
+    for y in range(c.h):
+        for x in range(c.w):
+            if c.p[y][x] != color or (x, y) in seen:
+                continue
+            todo, g = [(x, y)], []
+            seen.add((x, y))
+            while todo:
+                px, py = todo.pop()
+                g.append((px, py))
+                for q in ((px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1)) if whole else ():
+                    if q not in seen and c.get(*q) == color:
+                        seen.add(q); todo.append(q)
+            if len(g) <= biggest:
+                groups.append(g)
+    random.Random(seed).shuffle(groups)
+    n = max(1, round(len(groups) * share))
+    out = []
+    for part in (groups[:n], groups[n:2 * n]):
+        o = Cv(c.w, c.h)
+        for g in part:
+            for x, y in g:
+                o.px(x, y, off)
+        out.append(o)
+    return out
+
+
+def save_dim(name, c, seed, **kw):
+    """`name`-dim.a / .b: the overlays that switch some of a sheet's lights off (shown only while the lights are on)."""
+    save(f"{name}-dim", list(zip("ab", lights_out(c, seed, **kw))), phased=True)
 
 
 STATES = ("dark", "lit", "open")                                     # standing frames; roll-a / roll-b are drawn lit
@@ -320,9 +357,9 @@ def signals():
     save("signal", [(s, sig(s)) for s in ("green", "red", "glow")])
 
 
-# Coconut: a black and brown Maine Coon. Black ears, paws, tail and forehead stripes; brown ruff and sides with
+# Coconut: a black and grey Maine Coon. Black ears, paws, tail and forehead stripes; warm grey ruff and sides with
 # black bands; pale muzzle; small white chest patch; yellow-green eyes; red stationmaster cap with a gold band.
-COCO_PAL = {"k": "#241f24", "K": "#40363c", "b": "#9a5f2c", "l": "#c98f4e", "m": "#ecdcc2", "w": "#f8f3e8", "g": "#c9d94a",
+COCO_PAL = {"k": "#241f24", "K": "#40363c", "b": "#7a7068", "l": "#aa9f93", "m": "#ecdcc2", "w": "#f8f3e8", "g": "#c9d94a",
             "n": O, "p": "#d98a8a", "r": "#d9423a", "y": "#f2c14e", "s": "#8d8468", "f": "#e2463f", "F": "#b5392f"}
 COCO_SIT = [
     ".k...rrrrrr...k.",
@@ -407,11 +444,14 @@ def sky_bodies():
             c.px(x, y, "#d9d5c0", {"#f4f1e0"})
         return c
     save("moon", [(str(k), moon(k)) for k in range(8)])
-    r, st = random.Random(2), Cv(256, 52)                             # the sky runs down to the horizon behind the hills
-    for _ in range(100):
+    # the sky runs down to the horizon behind the hills. A third of the stars twinkle, in two groups.
+    r, steady, tw = random.Random(2), Cv(256, 52), [Cv(256, 52), Cv(256, 52)]
+    for i in range(100):
         y = min(r.randrange(50), r.randrange(50))
+        st = tw[i % 2] if i % 3 == 0 else steady
         st.px(r.randrange(256), y, "#ffffff" if r.random() < .2 else "#cfd6ff" if r.random() < .6 else "#8f9bd0")
-    save("stars", st)
+    save("stars", steady)
+    save("stars-tw", list(zip("ab", tw)))
 
 
 def weather():
@@ -514,6 +554,8 @@ RAIL = [40, 84, 122]                                                 # first row
 HORIZON = 50                                                         # the first row below the viaduct's girder
 HILL_BOTTOM = 60                                                     # the rowhouses hide everything from this row down
 BASE, TOP = {}, {}
+SPOT = {}                                                            # sprite -> [(x, y)] where its red warning lights go
+CROWN = [(2, 2), (1, 4), (1, 4), (0, 6), (0, 6)]                     # Salesforce crown rows: (first cell, cells), cells 2 px wide
 WATER, WATER_HI = "#4477a8", "#6d9bc6"
 
 
@@ -538,7 +580,30 @@ def skyline():
             c.rect(x + 2, H - h - 2, w - 4, 2, tone(wall, .92))
         x += w
     save("skyline-tile", c, phased=True)
+    save_dim("skyline-tile", c, 41)
     BASE["skyline-tile"] = H
+
+    # 945 Market Street (the IKEA building, Neptune's office): a low wide block with a glass front in a blue
+    # frame, drawn between two taller neighbours so it is never the tallest on its stretch of skyline.
+    r, c, H = random.Random(45), Cv(44, 30), 30
+    for x0, w, h, wall in ((0, 10, 30, "#6f84a8"), (34, 10, 27, "#8ea1c0")):
+        c.rect(x0, H - h, w, h, wall); c.rect(x0, H - h, 1, h, tone(wall, 1.12)); c.rect(x0 + w - 1, H - h, 1, h, tone(wall, .85))
+        c.rect(x0, H - h, w, 1, tone(wall, 1.12))
+        for wy in range(H - h + 2, H - 1, 3):
+            for wx in range(x0 + 2, x0 + w - 2, 3):
+                q = r.random()
+                if q < .55:
+                    c.px(wx, wy, WIN if q < .3 else tone(wall, .72))
+    STONE, FRAME = "#cfd3da", "#1b5fae"
+    c.rect(10, 7, 24, 23, STONE); c.rect(10, 7, 24, 1, tone(STONE, 1.08)); c.rect(33, 7, 1, 23, tone(STONE, .85))
+    c.rect(12, 7, 20, 23, FRAME); c.rect(12, 7, 20, 1, tone(FRAME, 1.25))
+    c.rect(14, 8, 7, 2, GOLD)                                          # the sign: a yellow bar, no letters
+    c.rect(13, 11, 17, 19, "#2a4a78")                                  # mullions, then the panes
+    for py in range(11, 30, 4):
+        for px_ in (13, 19, 25):
+            c.rect(px_, py, 5, 3, WIN if r.random() < .85 else DARKWIN)
+    save("office945", c, phased=True)
+    BASE["office945"] = H
 
     r, c = random.Random(3), Cv(192, 8)                               # the bay, along the horizon
     c.rect(0, 0, 192, 8, WATER); c.rect(0, 0, 192, 1, tone(WATER, .88))
@@ -576,6 +641,8 @@ def goldengate():
             c.rect(x, y + 1, 1, deck - y, "#d98a78")
         c.px(x, y, RD); c.px(x, min(y + 1, deck), RD)
     c.rect(10, deck + 1, 180, 2, RS); c.rect(10, deck + 1, 180, 1, RD)
+    for x in range(14, 190, 8):                                        # deck lamps, lit from dusk
+        c.px(x, deck + 1, GGLAMP)
     for tx in (t1, t2):
         c.rect(tx, 1, 4, WY, RD); c.rect(tx, 1, 1, WY, RH); c.rect(tx + 3, 1, 1, WY, RS)
         for by in (4, 10, 16, 21, 32, 39):
@@ -584,6 +651,7 @@ def goldengate():
         c.rect(tx - 2, WY - 2, 8, 5, "#8d8468"); c.rect(tx - 2, WY - 2, 8, 1, "#b9b2a2")
     save("goldengate", c, phased=True)
     BASE["goldengate"] = WY
+    SPOT["goldengate"] = [(t1 + 1, -1), (t2 + 1, -1)]
 
     s = Cv(36, 9)                                                     # sea lions on a small pier
     s.rect(4, 4, 28, 2, "#8a6b4a"); s.rect(4, 4, 28, 1, "#a8875f")
@@ -626,7 +694,9 @@ def baybridge():
         c.rect(tx - 1, WY - 2, 5, 5, "#9aa2b5"); c.rect(tx - 1, WY - 2, 5, 1, "#c5cbd8")
     c.rect(anchor - 2, 19, 5, WY - 16, "#9aa2b5"); c.rect(anchor - 2, 19, 1, WY - 16, "#c5cbd8")
     save("baybridge", c, phased=True)
+    save_dim("baybridge", c, 21, share=.35, color=BAYLIGHT, off=T, whole=False)   # the Bay Lights shimmer
     BASE["baybridge"] = WY
+    SPOT["baybridge"] = [(t + 1, 1) for t in towers]
 
 
 def towers():
@@ -644,10 +714,11 @@ def towers():
         c.px(x, y, WIN)
     save("transamerica", c, phased=True)
     BASE["transamerica"] = H
+    SPOT["transamerica"] = [(13, 0)]
 
-    c, G, GH, GS = Cv(16, H + 1), "#8fb7d6", "#b9d8ec", "#6a94b8"     # Salesforce Tower
-    for y, w in enumerate((4, 6, 8, 10, 10)):
-        c.rect(8 - w // 2, y, w, 1, WIN if y < 4 else GH)
+    c, G, GH, GS = Cv(16, H + 1), "#8fb7d6", "#b9d8ec", "#6a94b8"     # Salesforce Tower; the mod lights its crown
+    for y, (left, wide) in enumerate(CROWN):
+        c.rect(2 + 2 * left, y, 2 * wide, 1, WIN if y < 4 else GH)
     c.rect(2, 5, 12, H - 4, G); c.rect(2, 5, 3, H - 4, GH); c.rect(11, 5, 3, H - 4, GS)
     for y in range(7, H + 1, 3):
         c.rect(2, y, 12, 1, "#7ea8c9")
@@ -720,6 +791,7 @@ def hillside(w, top, prof, seed, wild=0):
 def hills():
     def put(name, c, top):
         save(name, c, phased=True)
+        save_dim(name, c, 60 + len(TOP))
         TOP[name] = top
 
     def low(x):                                                       # a rolling hillside, tileable; its valleys show the bay
@@ -731,6 +803,7 @@ def hills():
     c, g = hillside(w, 2, lambda x: 62 - 32 * math.sin(math.pi * x / w) ** 1.15 + 1.2 * math.sin(x / 7), 5, wild=37)
     band = lambda y: "#d2553f" if (y // 3) % 2 == 0 else "#eef1f6"
     ox, oy = cx - 24, g[cx] - 26                                      # the tower's feet stand on the crest
+    SPOT["sutro"] = [(ox + 24, oy - 1)]
     for (xa, ya, xb, yb) in ((18, 27, 22, 15), (30, 27, 26, 15), (22, 15, 20, 6), (26, 15, 28, 6)):
         n = abs(yb - ya)
         for i in range(n + 1):
@@ -809,6 +882,25 @@ def tiles():
     for x in range(0, 192, 6):
         c.px(x, 30, "#4a4f6a")
     save("tunnel", c)
+
+    c = Cv(128, 5)                                                    # platform edges, drawn in front of the wheels
+    c.rect(0, 0, 128, 5, "#d8c9a8"); c.rect(0, 0, 128, 1, "#f3e7c8"); c.rect(0, 1, 128, 1, "#f2c14e"); c.rect(0, 4, 128, 1, "#b9ad90")
+    save("platform-el", c, phased=True)
+    c = Cv(137, 4)                                                    # a low boarding island on the street
+    c.rect(0, 0, 137, 4, "#a9b0c0"); c.rect(0, 0, 137, 1, "#d5dae4"); c.rect(0, 1, 137, 1, "#f2c14e"); c.rect(0, 3, 137, 1, "#7d859a")
+    save("platform-street", c, phased=True)
+    c = Cv(136, 5)                                                    # the subway's (underground: not phased)
+    c.rect(0, 0, 136, 5, "#b9bfcc"); c.rect(0, 0, 136, 1, "#dfe4ee"); c.rect(0, 1, 136, 1, "#f2c14e"); c.rect(0, 4, 136, 1, "#8e96aa")
+    save("platform-sub", c)
+
+    # one lamp going dim for a moment: laid over a street lamp's globe, a canopy lamp, a tunnel lamp
+    for name, w, h, col, phased in (("dip-lamp", 3, 2, "#8e8a78", True), ("dip-canopy", 2, 1, "#8e8a78", True), ("dip-tunnel", 4, 2, "#6a6272", False)):
+        c = Cv(w, h)
+        c.rect(0, 0, w, h, col)
+        save(name, c, phased=phased)
+    c = Cv(1, 1)
+    c.px(0, 0, RED)
+    save("beacon", c)                                                 # aircraft warning light
 
 
 TRIM = "#f6efe2"
@@ -898,6 +990,7 @@ def lots():
     for i, fn in enumerate(plan):
         t.blit(lot(30 + i, fn), i * 40, 0)
     save("rowhouses", t, phased=True)
+    save_dim("rowhouses", t, 77)
 
 
 def street_props():
@@ -1053,12 +1146,14 @@ def yards():
     c.rect(0, 36, 32, 3, CD); c.rect(0, 36, 32, 1, CR)
     save("barn-streetcar", c, phased=True)
 
-    c = Cv(6, 29)                                                     # subway tail bulkhead
-    c.rect(0, 0, 4, 29, "#3a3f58"); c.rect(3, 0, 1, 29, "#4a4f6a")
-    for y in range(10, 22):
-        c.rect(4, y, 2, 1, "#f2c14e" if (y // 2) % 2 else O)
-    c.rect(4, 6, 2, 2, RED)
-    save("bulkhead", c, flip=True)
+    def bulkhead(k):                                                  # subway tail bulkhead: a red stop light over
+        c = Cv(6, 29)                                                 # amber markers that flash in turn
+        c.rect(0, 0, 4, 29, "#3a3f58"); c.rect(3, 0, 1, 29, "#4a4f6a")
+        for y in range(10, 22):
+            c.rect(4, y, 2, 1, "#f2c14e" if (y // 2) % 2 == k else O)
+        c.rect(4, 6, 2, 2, RED)
+        return c
+    save("bulkhead", [("a", bulkhead(1)), ("b", bulkhead(0))], flip=True)
 
 
 GLYPHS = {"H": "101101111101101", "A": "010101111101101", "P": "110101110100100", "Y": "101101010010010",
@@ -1070,30 +1165,39 @@ def seasons():
         t = (x % period) / period
         return round(depth * 4 * t * (1 - t))
 
-    c = Cv(192, 9)                                                    # lunar new year: lantern string
-    for x in range(192):
-        c.px(x, sag(x, 32, 3), "#5a2420")
-    for x in range(8, 192, 16):
-        y = sag(x, 32, 3) + 1
-        c.px(x, y, "#f2c14e"); c.rect(x - 1, y + 1, 3, 3, RED); c.px(x - 1, y + 1, "#ff9a8a"); c.px(x, y + 4, "#f2c14e"); c.px(x, y + 5, "#f2c14e")
-    save("lunar", c, phased=True)
+    def lanterns(k):                                                  # lunar new year: lantern string, glowing in turn
+        c = Cv(192, 9)
+        for x in range(192):
+            c.px(x, sag(x, 32, 3), "#5a2420")
+        for i, x in enumerate(range(8, 192, 16)):
+            y, on = sag(x, 32, 3) + 1, i % 2 == k
+            c.px(x, y, "#f2c14e"); c.rect(x - 1, y + 1, 3, 3, RED if on else "#b5392f"); c.px(x, y + 4, "#f2c14e"); c.px(x, y + 5, "#f2c14e")
+            if on:
+                c.px(x - 1, y + 1, "#ff9a8a")
+        return c
+    save("lunar", [("a", lanterns(0)), ("b", lanterns(1))], phased=True)
 
-    c = Cv(192, 6)                                                    # winter: string lights along the viaduct
-    for x in range(192):
-        c.px(x, sag(x, 32, 3), "#3a3f52")
-    for i, x in enumerate(range(4, 192, 8)):
-        c.px(x, sag(x, 32, 3) + 1, (RED, GREEN, GOLD, BLUE)[i % 4])
-    save("stringlights", c, phased=True)
+    def string(k):                                                    # winter: string lights along the viaduct, colours stepping along
+        c = Cv(192, 6)
+        for x in range(192):
+            c.px(x, sag(x, 32, 3), "#3a3f52")
+        for i, x in enumerate(range(4, 192, 8)):
+            c.px(x, sag(x, 32, 3) + 1, (RED, GREEN, GOLD, BLUE)[(i + k) % 4])
+        return c
+    save("stringlights", [("a", string(0)), ("b", string(1))], phased=True)
 
-    c = Cv(13, 21)                                                    # winter: lit tree by the Ferry Building
-    c.rect(6, 18, 1, 3, "#5a3a22")
-    for top, half in ((2, 3), (7, 5), (12, 6)):
-        c.poly([(6.5, top), (6.5 + half + .5, top + 7), (6.5 - half - .5, top + 7)], "#1f6a41")
-        c.poly([(6.5, top), (6.5, top + 7), (6.5 - half - .5, top + 7)], "#2f8a52")
-    for i, (x, y) in enumerate(((6, 5), (4, 8), (8, 10), (5, 12), (9, 14), (3, 16), (7, 17), (10, 17))):
-        c.px(x, y, (RED, GOLD, BLUE, GOLD)[i % 4])
-    c.px(6, 1, GOLD); c.px(6, 0, GOLD); c.px(5, 1, GOLD); c.px(7, 1, GOLD)
-    save("xmas-tree", c, phased=True)
+    def tree(k):                                                      # winter: lit tree by the Ferry Building, twinkling
+        c = Cv(13, 21)
+        c.rect(6, 18, 1, 3, "#5a3a22")
+        for top, half in ((2, 3), (7, 5), (12, 6)):
+            c.poly([(6.5, top), (6.5 + half + .5, top + 7), (6.5 - half - .5, top + 7)], "#1f6a41")
+            c.poly([(6.5, top), (6.5, top + 7), (6.5 - half - .5, top + 7)], "#2f8a52")
+        for i, (x, y) in enumerate(((6, 5), (4, 8), (8, 10), (5, 12), (9, 14), (3, 16), (7, 17), (10, 17))):
+            c.px(x, y, (RED, GOLD, BLUE, GOLD)[(i + k) % 4])
+        star = LIT["hi"] if k else GOLD
+        c.px(6, 1, star); c.px(6, 0, star); c.px(5, 1, GOLD); c.px(7, 1, GOLD)
+        return c
+    save("xmas-tree", [("a", tree(0)), ("b", tree(1))], phased=True)
 
     c = Cv(7, 6)                                                      # pride: flag on a lamp post
     for y, col in enumerate(("#e2463f", "#f08a2e", "#f2c14e", "#35c26a", "#2f7de1", "#8a5cf0")):
@@ -1126,17 +1230,32 @@ def scene():
     on = lambda sprite, line: RAIL[line] - h(sprite)                 # y that stands a sprite on a line's rail
     shore = lambda sprite, anchor, x, **kw: it(sprite, anchor, x, HORIZON - BASE[sprite], "far", **kw)
     hill = lambda sprite, anchor, x, **kw: it(sprite, anchor, x, TOP[sprite], "back", **kw)
-    far, back, fore = [], [], []
+    far, back, plat, fore = [], [], [], []
+
+    def frames(sheet, anchor, x, y, stage, ms, **kw):                # frames a and b shown in turn, `ms` each
+        return {"frames": [f"{sheet}.a", f"{sheet}.b"], "frameMs": ms, "anchor": anchor, "x": x, "y": y, "stage": stage, **kw}
+
+    def lights(base, ms):                                            # the item, then the overlays that switch some of its lights off
+        keep = {k: v for k, v in base.items() if k != "sprite"}
+        return [base, {**keep, "frames": [f"{base['sprite']}-dim.a", f"{base['sprite']}-dim.b"], "frameMs": ms, "show": "lit"}]
+
+    def beacons(base, periods):                                      # red warning lights on an item's SPOTs
+        return [{**base, "sprite": "beacon", "y": base["y"] + sy, "show": "lit", "pulse": period,
+                 "x": base["x"] + (w(base["sprite"]) - 1 - sx if base["anchor"] == "right" else sx)}
+                for (sx, sy), period in zip(SPOT[base["sprite"]], periods)]
 
     clouds = (("a", "left", 180, 4), ("b", "right", 230, 7), ("c", "center", -270, 2),
               ("a", "center", 150, 12), ("b", "left", 430, 1), ("c", "right", 60, 15))
     far += [it(f"cloud.{f}", a, x, y, "far", show=f"cloud:{n + 1}") for n, (f, a, x, y) in enumerate(clouds)]
     far += [it("jets", "center", 170, 1, "far", show="season:fleetweek")]
-    far += [shore("skyline-tile", "tile", 0), shore("bay", "tile", 0),
-            shore("goldengate", "left", 126, minW=900),
+    gg, bb = shore("goldengate", "left", 126, minW=900), shore("baybridge", "right", 126, minW=900)
+    pyramid = shore("transamerica", "center", -170)
+    far += [*lights(shore("skyline-tile", "tile", 0), [5200, 6900]),  # two periods: the patterns drift against each other
+            shore("office945", "center", 160), shore("bay", "tile", 0),
+            gg, *beacons(gg, (2900, 3300)),
             shore("sealions", "left", 200, minW=900),
-            shore("baybridge", "right", 126, minW=900),
-            shore("transamerica", "center", -170),
+            *lights(bb, 450), *beacons(bb, (3100, 2700, 3400, 3000)),
+            pyramid, *beacons(pyramid, (3200,)),
             shore("salesforce", "center", 142)]
     for color, x, y in (("red", -112, -3), ("gold", 48, 3), ("blue", 186, -6)):
         far += [{"frames": [f"firework.{color}-a", f"firework.{color}-b"], "anchor": "center", "x": x, "y": y, "stage": "far",
@@ -1144,19 +1263,22 @@ def scene():
 
     under = RAIL[0] + 5                                              # first row below the deck slab: buildings start here
     girder = RAIL[0] + 10                                            # first row below the viaduct's girder
-    back += [hill("hill-low", "tile", 0),
-             hill("sutro", "left", 270, minW=1100),
-             hill("coit", "right", 276, minW=1100),
-             it("rowhouses", "tile", 0, under, "back"),
-             it("lunar", "tile", 0, girder, "back", show="season:lunar"),
-             it("stringlights", "tile", 0, girder, "back", show="season:winter"),
+    sutro = hill("sutro", "left", 270, minW=1100)
+    back += [*lights(hill("hill-low", "tile", 0), [6400, 8300]),
+             *lights(sutro, [5600, 7700]), *beacons(sutro, (3000,)),
+             *lights(hill("coit", "right", 276, minW=1100), [6100, 4700]),
+             *lights(it("rowhouses", "tile", 0, under, "back"), [4400, 5900]),
+             frames("lunar", "tile", 0, girder, "back", 900, show="season:lunar", animate="lit"),
+             frames("stringlights", "tile", 0, girder, "back", 500, show="season:winter", animate="lit"),
              it("banner-newyear", "left", 250, girder + 2, "back", show="season:newyear"),
              it("banner-newyear", "right", 250, girder + 2, "back", show="season:newyear"),
              it("viaduct", "tile", 0, RAIL[0], "back"),
              it("street", "tile", 0, RAIL[1], "back"),
              it("wet-street", "tile", 0, RAIL[1], "back", show="rain"),
              it("ground", "tile", 0, RAIL[1] + 3, "back"),
-             it("tunnel", "tile", 0, RAIL[2] - 29, "back")]
+             it("tunnel", "tile", 0, RAIL[2] - 29, "back"),
+             it("dip-tunnel", "left", 36, RAIL[2] - 27, "back", dip=9700),      # the tunnel tile's lamps are at 36 + 96 n
+             it("dip-tunnel", "left", 36 + 96 * 8, RAIL[2] - 27, "back", dip=12100)]
     back += [it("tree.plain", "left", 146, on("tree.plain", 1), "back"),
              it("tree.parrots", "left", 278, on("tree.parrots", 1), "back"),
              it("tree.plain", "right", 150, on("tree.plain", 1), "back"),
@@ -1168,25 +1290,36 @@ def scene():
              it("shed", "right", 2, on("shed", 0), "back", flip=True),
              it("cabin", "left", 126, on("cabin", 0), "back"),
              it("dispatcher", "left", 131, on("cabin", 0) + 5, "back"),
-             it("bulkhead", "left", 0, RAIL[2] - h("bulkhead"), "back"),
-             it("bulkhead", "right", 0, RAIL[2] - h("bulkhead"), "back", flip=True)]
+             frames("bulkhead", "left", 0, RAIL[2] - h("bulkhead"), "back", 700),
+             frames("bulkhead", "right", 0, RAIL[2] - h("bulkhead"), "back", 700, flip=True)]
     wing = -8 - w("ferry-wing")                                      # wings butt against the 17 px tower
+    sub = -w("subway-wing")
     back += [it("ferry-wing", "center", wing, under, "back"),
              it("ferry-wing", "center", 9, under, "back", flip=True),
              it("canopy", "center", wing, on("canopy", 0), "back"),
              it("canopy", "center", 9, on("canopy", 0), "back", flip=True),
+             it("dip-canopy", "center", wing + 56, on("canopy", 0) + 4, "back", show="lit", dip=8300),
+             it("dip-canopy", "center", 9 + w("canopy") - 58, on("canopy", 0) + 4, "back", show="lit", dip=10900),
              it("ferry-tower", "center", -8, 0, "back"),
-             it("subway-wing", "center", -w("subway-wing"), RAIL[2] - h("subway-wing"), "back"),
+             it("subway-wing", "center", sub, RAIL[2] - h("subway-wing"), "back"),
              it("subway-wing", "center", 0, RAIL[2] - h("subway-wing"), "back", flip=True)]
-    back += [it("pumpkins", "center", -90, RAIL[0] - 4 - h("pumpkins"), "back", show="season:halloween"),
-             it("pumpkins", "center", 60, RAIL[0] - 4 - h("pumpkins"), "back", show="season:halloween"),
-             it("pumpkins", "center", -60, RAIL[2] - 5 - h("pumpkins"), "back", show="season:halloween"),
-             it("xmas-tree", "center", -22, on("xmas-tree", 1), "back", show="season:winter")]
-    for anchor in ("left", "right"):
-        for x in (136, 338):
-            fore += [it("lamp", anchor, x, on("lamp", 1), "fore"),
-                     it("pride-flag", anchor, x + (3 if anchor == "left" else -5), on("lamp", 1) + 3, "fore", show="season:pride")]
-    coco = {"x": 5, "y": on("coconut.sit", 1)}                       # right of the door; fits between two stopped trains
+    # The platform edges at the Ferry Building stand in front of the trains' wheels (the doors open towards us).
+    edge = [h("platform-el"), h("platform-street"), h("platform-sub")]
+    plat += [it("platform-el", "center", wing, RAIL[0] - edge[0], "platform", line=0),
+             it("platform-el", "center", 9, RAIL[0] - edge[0], "platform", line=0),
+             it("platform-street", "center", 1 - w("platform-street"), RAIL[1] - edge[1], "platform", line=1),
+             it("platform-street", "center", 0, RAIL[1] - edge[1], "platform", line=1),
+             it("platform-sub", "center", sub, RAIL[2] - edge[2], "platform", line=2),
+             it("platform-sub", "center", 0, RAIL[2] - edge[2], "platform", line=2)]
+    back += [it("pumpkins", "center", -90, RAIL[0] - edge[0] - h("pumpkins"), "back", show="season:halloween"),
+             it("pumpkins", "center", 60, RAIL[0] - edge[0] - h("pumpkins"), "back", show="season:halloween"),
+             it("pumpkins", "center", -60, RAIL[2] - edge[2] - h("pumpkins"), "back", show="season:halloween"),
+             frames("xmas-tree", "center", -22, on("xmas-tree", 1) - edge[1], "back", 700, show="season:winter", animate="lit")]
+    for n, (anchor, x) in enumerate((a, x) for a in ("left", "right") for x in (136, 338)):
+        fore += [it("lamp", anchor, x, on("lamp", 1), "fore"),
+                 it("dip-lamp", anchor, x + 1, on("lamp", 1) + 1, "fore", show="lit", dip=(7300, 9100, 11300, 12700)[n]),
+                 it("pride-flag", anchor, x + (3 if anchor == "left" else -5), on("lamp", 1) + 3, "fore", show="season:pride")]
+    coco = {"x": 5, "y": on("coconut.sit", 1) - edge[1]}             # on the island, right of the door, between two stopped trains
 
     return {
         "h": 125,
@@ -1200,6 +1333,8 @@ def scene():
             "boards": [{"x": wing + 2, "y": under, "w": 60, "h": BOARD_H}, {"x": 9 + w("ferry-wing") - 62, "y": under, "w": 60, "h": BOARD_H}],
             "signs": [{"x": -30, "y": 24}, {"x": -30, "y": 47}, {"x": -30, "y": 102}],
         },
+        # the mod lights the crown itself (crown.js): center-anchored cells `cell` px wide, rows of (first cell, cells)
+        "crown": {"x": 142 + 2, "y": HORIZON - BASE["salesforce"], "cell": 2, "rows": [list(r) for r in CROWN]},
         "sky": {
             "horizon": HORIZON, "sunArc": 36, "fogY": 14, "lowY": 0, "fogFrontY": 87 - h("fogfront"), "rainBottom": 87,
             "splash": [RAIL[0] - h("splash.a"), RAIL[1] - h("splash.a")],
@@ -1211,7 +1346,7 @@ def scene():
                 "dusk":   ["#1b1f3b", "#2a2a55", "#4a3468", "#84466f", "#c9645f", "#f0955a"],
             },
         },
-        "items": far + back + fore,
+        "items": far + back + plat + fore,
     }
 
 

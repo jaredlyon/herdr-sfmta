@@ -1,36 +1,75 @@
 // Decides where every train is and what the station shows. Pure: step() is called on every render
 // with Herdr's agents and returns a view plus `nextWake`, the next time the scene changes by itself.
+// Every train runs left to right only. A working train crosses the strip, waits off screen and comes
+// in again from the left; a train whose stop is behind it goes round the same way without waiting.
 import { slots, stops } from "./layout.js";
 import { SPRITES, SCENE } from "./art.gen.js";
 
-export const SPEED = 40;      // art px per second
-export const DWELL = 1500;    // ms stopped at each end of a working shuttle
+export const SPEED = { "bart-classic": 220, "bart-new": 220, "muni-red": 180, "muni-orange": 180, fline: 150, cablecar: 110 }; // art px per second, by train sheet
+export const GAP = [10_000, 20_000];                     // ms a working train stays off screen between passes
+export const RAMP = [[0.2, 20], [0.45, 30], [0.7, 40]];  // [fraction of full speed, art px] steps pulling away from a stop; run backwards to brake
+export const ENTRY_CLEAR = 0.3;                          // a train comes in only when every rolling train on its line is past this fraction of the strip
+export const HOLD_POLL = 250;                            // ms between checks while a train waits off screen for the line to clear
 export const PARTY = { count: 3, window: 300_000, length: 60_000, cooldown: 1_800_000 };
 export const trainName = (title, tabName) =>
   /^π(.*?\p{L}.*?)(?::\s|$)/u.exec(title || "")?.[1].replace(/[^\p{L}\p{N} _.-]/gu, "").trim() || tabName || "";
 export const wait = (ms) => (ms < 3_600_000 ? `${Math.floor(ms / 60_000)}m` : `${Math.floor(ms / 3_600_000)}h`);
+// Every move is a linear leg, so this is exactly where the native transition has the train.
 export const posAt = (t, now) => {
   const { from, to, t0, dur } = t.seg;
-  const p = dur ? Math.min(1, Math.max(0, (now - t0) / dur)) : 1;
-  const e = p < 0.5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
-  return from + (to - from) * e;
+  return dur ? from + (to - from) * Math.min(1, Math.max(0, (now - t0) / dur)) : to;
 };
 
-const moving = (t, now) => now < t.seg.t0 + t.seg.dur;
-const cut = (s, n) => (s ?? "").slice(0, n);
-const ACTIVE = ["working", "blocked", "done"];
+const hash = (s) => { // 32-bit FNV-1a
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+};
+export const gapMs = (address, lap, [lo, hi] = GAP) => lo + (hash(`${address}:${lap}`) % (hi - lo + 1));
 
-function moveTo(t, x, now) {
-  const from = posAt(t, now);
-  if (Math.abs(x - from) < 0.5) return;
-  t.seg = { from, to: x, t0: now, dur: Math.max(600, Math.round((Math.abs(x - from) / SPEED) * 1000)) };
+// The legs of a run from x0 to x1 at full speed `v`: RAMP steps up from the current fraction `f0`,
+// one full-speed leg, and RAMP backwards when the run ends at a stop. A short hop scales the steps.
+export function legs(x0, x1, v, f0, stop) {
+  const dist = x1 - x0;
+  if (!(dist > 0)) return [];
+  const up = RAMP.filter(([f]) => f > f0), down = stop ? [...RAMP].reverse() : [];
+  const ramp = [...up, ...down].reduce((s, [, px]) => s + px, 0);
+  const k = dist > ramp ? 1 : dist / ramp;
+  const steps = [...up.map(([f, px]) => [f, px * k]), ...(dist > ramp ? [[1, dist - ramp]] : []), ...down.map(([f, px]) => [f, px * k])];
+  let x = x0;
+  const out = steps.map(([f, px]) => ({ to: (x += px), dur: Math.max(1, Math.round((px / (v * f)) * 1000)), f }));
+  out[out.length - 1].to = x1;
+  return out;
 }
 
+const rolling = (t, now) => now < t.seg.t0 + t.seg.dur || t.queue.length > 0;
+const cut = (s, n) => (s ?? "").slice(0, n);
+const ACTIVE = ["working", "blocked", "done"];
 const stopFor = (st, status) => (status === "blocked" ? st.signal : status === "done" ? st.station : st.yard);
-const place = (t, x, now) => { t.seg = { from: x, to: x, t0: now, dur: 0 }; t.dwellUntil = undefined; };
 
-export function createWorld() {
-  return { trains: new Map(), first: true, width: null, dones: [], party: null, partyReadyAt: 0 };
+function place(t, x, now) {
+  t.seg = { from: x, to: x, t0: now, dur: 0 };
+  t.queue = [];
+  t.target = null;
+  t.f = 0;
+}
+
+// Head for x from wherever the train is now, keeping its current speed.
+function run(t, x, stop, now) {
+  const pos = posAt(t, now);
+  t.queue = legs(pos, x, t.v, rolling(t, now) ? t.f : 0, stop);
+  if (!t.queue.length) return place(t, x, now);
+  const leg = t.queue.shift();
+  t.seg = { from: pos, to: leg.to, t0: now, dur: leg.dur };
+  t.f = leg.f;
+  t.target = x;
+}
+
+const lineClear = (w, t, now, W) =>
+  ![...w.trains.values()].some((o) => o !== t && o.slot.line === t.slot.line && rolling(o, now) && posAt(o, now) < ENTRY_CLEAR * W);
+
+export function createWorld({ gap = GAP } = {}) {
+  return { trains: new Map(), first: true, width: null, dones: [], party: null, partyReadyAt: 0, gap };
 }
 
 export function step(w, input, now) {
@@ -44,39 +83,50 @@ export function step(w, input, now) {
     const len = SPRITES[`${sheet}.lit`].w;
     const st = stops(input.width, slot, len, SCENE.center.tower);
     let t = w.trains.get(info.address);
-    let changed = false;
     if (!t) {
-      t = { address: info.address, status: info.status, slot, sheet, len, st };
-      place(t, w.first ? stopFor(st, info.status) : st.off, now);
+      t = { address: info.address, status: info.status, slot, sheet, len, st, v: SPEED[sheet], lap: 0, holdUntil: now, leaving: false };
+      place(t, w.first ? stopFor(st, info.status) : st.enter, now);
       w.trains.set(info.address, t);
-      changed = true;
     } else {
       const moved = t.slot.line !== slot.line || t.slot.half !== slot.half || t.slot.depth !== slot.depth || t.slot.count !== slot.count;
-      Object.assign(t, { slot, sheet, len, st, leaving: false });
+      Object.assign(t, { slot, sheet, len, st, v: SPEED[sheet], leaving: false });
       if (moved || input.width !== w.width) place(t, stopFor(st, info.status), now);
-      if (t.status !== info.status) {
-        changed = true;
-        t.dwellUntil = undefined;
-        if (info.status === "done" && !w.first) { w.dones.push(now); events.push("bell"); }
-      }
+      if (t.status !== info.status && info.status === "done" && !w.first) { w.dones.push(now); events.push("bell"); }
     }
     t.status = info.status;
     t.info = info;
-    if (info.status === "working") {
-      if (!moving(t, now)) {
-        if (t.dwellUntil === undefined) t.dwellUntil = now + (changed ? 0 : DWELL);
-        if (now >= t.dwellUntil) {
-          moveTo(t, Math.abs(posAt(t, now) - st.station) < 1 ? st.yard : st.station, now);
-          t.dwellUntil = undefined;
-        }
-      }
-    } else moveTo(t, stopFor(st, info.status), now);
   }
+
   for (const [address, t] of w.trains) {
-    if (present.has(address)) continue;
-    t.leaving = true;
-    moveTo(t, t.st.off, now);
-    if (!moving(t, now)) w.trains.delete(address);
+    const { st } = t;
+    if (!present.has(address)) t.leaving = true;
+    if (now >= t.seg.t0 + t.seg.dur && t.queue.length) { // the next leg of this run
+      const leg = t.queue.shift();
+      t.seg = { from: t.seg.to, to: leg.to, t0: now, dur: leg.dur };
+      t.f = leg.f;
+    }
+    const goal = t.leaving || t.status === "working" ? null : stopFor(st, t.status);
+    let pos = posAt(t, now);
+    if (rolling(t, now)) {
+      const want = goal !== null && goal >= pos - 0.5 ? goal : st.exit;
+      if (t.target !== want) run(t, want, want === goal, now);
+      continue;
+    }
+    t.f = 0;
+    if (Math.abs(pos - st.exit) < 0.5) { // off the right edge: gone for good, or round to the left edge
+      if (t.leaving) { w.trains.delete(address); continue; }
+      place(t, st.enter, now);
+      t.lap += 1;
+      t.holdUntil = t.status === "working" ? now + gapMs(address, t.lap, w.gap) : now;
+      pos = st.enter;
+    }
+    if (Math.abs(pos - st.enter) < 0.5) {
+      if (t.leaving) { w.trains.delete(address); continue; }
+      if (t.status !== "working") t.holdUntil = Math.min(t.holdUntil, now);
+      if (now >= t.holdUntil && lineClear(w, t, now, input.width)) run(t, goal ?? st.exit, goal !== null, now);
+    } else if (goal === null) run(t, st.exit, false, now);
+    else if (goal > pos + 0.5) run(t, goal, true, now);
+    else if (goal < pos - 0.5) run(t, st.exit, false, now); // the stop is behind: go round
   }
 
   w.dones = w.dones.filter((d) => now - d < PARTY.window);
@@ -103,26 +153,28 @@ export function step(w, input, now) {
     const [text, tone] = { working: ["ON TIME", "ok"], blocked: [`DELAYED${w8}`, "bad"], done: [`ARRIVED${w8}`, "good"] }[t.status] ?? ["IN YARD", "off"];
     (half ? board.east : board.west)[line] = { address: t.address, name: t.info.name, text, tone };
   }
-  const wakes = [
-    ...all.filter((t) => moving(t, now)).map((t) => t.seg.t0 + t.seg.dur),
-    ...all.map((t) => t.dwellUntil).filter((x) => x !== undefined && x > now),
-    ...(w.party ? [w.party.until] : []),
-  ];
+  const wakes = [...(w.party ? [w.party.until] : [])];
+  for (const t of all) {
+    if (rolling(t, now)) wakes.push(t.seg.t0 + t.seg.dur);
+    else if (Math.abs(t.seg.to - t.st.enter) < 0.5) wakes.push(t.holdUntil > now ? t.holdUntil : now + HOLD_POLL); // waiting off screen
+  }
   return {
     trains: all.map((t) => {
-      const mv = moving(t, now);
+      const roll = rolling(t, now);
       const since = t.info.since;
       const waits = (t.status === "blocked" || t.status === "done") && since != null;
       return {
-        id: `t:${t.address}`, address: t.address, info: t.info, line: t.slot.line, sheet: t.sheet, flip: t.slot.half === 1, len: t.len,
-        frame: t.status === "done" && !mv && !t.leaving ? "open" : mv || ACTIVE.includes(t.status) ? "lit" : "dark",
+        // a new id per lap: the jump back to the left edge is a new element, so it is never animated
+        id: `t:${t.address}:${t.lap}`, address: t.address, info: t.info, line: t.slot.line, sheet: t.sheet, len: t.len,
+        frame: roll ? "roll" : t.status === "done" && Math.abs(t.seg.to - t.st.station) < 0.5 ? "open" : ACTIVE.includes(t.status) ? "lit" : "dark",
         seg: t.seg,
         balloon: t.status === "blocked" ? "alert" : t.status === "done" ? "parcel" : null,
         label: cut(t.info.name, 10) + (waits ? ` ${wait(now - since)}` : ""),
       };
     }),
+    // red from the step the agent blocks, wherever its train is; the train stops when it gets there
     signals: live.map((t) => ({ id: `s:${t.slot.line}:${t.slot.half}:${t.slot.depth}`, line: t.slot.line, x: t.st.mast, red: t.status === "blocked" })),
-    coconut: statuses.includes("blocked") ? "flag" : statuses.some((s) => s !== "idle") ? "sit" : "nap",
+    coconut: statuses.includes("blocked") ? "flag" : statuses.includes("done") ? "sit" : "nap",
     needs: [...live.filter((t) => t.status === "blocked").sort(bySince), ...live.filter((t) => t.status === "done").sort(bySince)].map((t) => t.address),
     board,
     signs,

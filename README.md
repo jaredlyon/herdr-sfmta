@@ -1,12 +1,15 @@
 # herdr-sfmta
 
 A San Francisco railway for the strip at the top of herdr-app. Each agent is a train on one of three lines
-(elevated, street, subway; one line per tab), and where a train sits shows its state: dark in the yard is idle,
-moving is working, stopped at a red signal is blocked, doors open at the Ferry Building is done.
+(elevated, street, subway; one line per tab). Trains run left to right only, and where a train is shows its state:
+dark in the yard is idle, crossing the strip is working (it leaves by the right edge and comes back in from the left
+10 to 20 seconds later), stopped at a red signal is blocked, doors open at the Ferry Building is done.
 
 Click a train (or its row on a departure board) to focus that agent's pane; click Coconut, the stationmaster, to
-focus whoever has waited longest. Hover a train for its status, task and branch. A cable-car bell rings when an
-agent finishes. The sky follows the real time of day in San Francisco and the weather is the latest report from SFO.
+focus whoever has waited longest. She sleeps unless an agent is done (she sits up) or blocked (she raises her flag).
+Hover a train for its status, task and branch. A cable-car bell rings when an agent finishes. The sky follows the
+real time of day in San Francisco and the weather is the latest report from SFO. From dusk to dawn the lights come
+on: windows, the Bay Lights, warning beacons, and a different light piece on Salesforce Tower's crown every night.
 
 ## Install
 
@@ -72,14 +75,20 @@ Coordinates are art pixels in a scene 125 tall. `lines[i].railY` is the first ro
 
 | Field | Meaning |
 |---|---|
-| `sprite` | sprite name; or `frames`, two names swapped as a blink every `frameMs` |
+| `sprite` | sprite name; or `frames`, two sprites shown in turn for `frameMs` each. With two numbers in `frameMs`, each frame comes and goes at its own pace instead |
 | `anchor` | `left` (x from the left edge), `right` (x inset from the right edge), `center` (x offset from the middle), `tile` (repeated across the strip) |
 | `x`, `y` | position |
-| `stage` | `far` (on the horizon, behind the fog bank), `back` (behind the trains), `fore` (in front of them) |
+| `stage` | `far` (on the horizon, behind the fog bank), `back` (behind the trains), `platform` (the platform edges, in front of the trains' wheels), `fore` (in front of the trains) |
 | `flip` | use the mirrored copy |
 | `minW` | hidden when the strip is narrower than this |
-| `show` | `party`, `rain`, `season:<name>`, or `cloud:<n>` (shown when cloud cover in sixths is at least n) |
+| `show` | `party`, `rain`, `lit` (dusk, night and dawn), `season:<name>`, or `cloud:<n>` (shown when cloud cover in sixths is at least n) |
+| `animate` | `lit`: a `frames` item stands still on its first frame by day |
+| `pulse` | fade down and up every this many ms (warning beacons) |
+| `dip` | show for half a second every this many ms (the dim overlay of a flickering lamp) |
+| `line` | the line a platform edge belongs to |
 
 `sky.horizon` is the row where the sky ends and the bay begins; it lies behind the viaduct, so sky, bridges, hills and
 weather read as one view across the elevated and street levels. `sky.fogFrontY` and `sky.splash` are the rows of the
-front fog wisps and of the rain splashes; `center.zzz` is where Coconut's sleep letters go.
+front fog wisps and of the rain splashes; `center.zzz` is where Coconut's sleep letters go. `crown` is where
+`crown.js` draws Salesforce Tower's lights. A `<sheet>-dim` sheet holds the two overlays that switch some of a
+sheet's lights off.

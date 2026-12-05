@@ -20,13 +20,14 @@ test("the still demo is all idle on a clear day", () => {
 });
 
 test("two cycles throw a party and FOG leaves and comes back", () => {
-  const w = createWorld();
+  const w = createWorld({ gap: [2000, 5000] }); // the demo's short gaps (main.js)
   let ms = 0, party = false, left = false, back = false;
   while (ms < 2 * CYCLE) {
     const v = step(w, { width: 1146, agents: demoSnapshot(ms).agents }, ms);
     party ||= v.party;
-    if (w.trains.get("t6")?.leaving) left = true;
-    if (left && demoSnapshot(ms).agents.some((a) => a.address === "t6")) back = true;
+    const fog = v.trains.find((t) => t.address === "t6"), here = demoSnapshot(ms).agents.some((a) => a.address === "t6");
+    if (!here && (!fog || w.trains.get("t6").leaving)) left = true; // gone at once if it was waiting off screen, else driving off
+    if (left && here && fog) back = true;
     ms = Math.min(demoNextChange(ms), v.nextWake ?? Infinity);
   }
   assert.ok(party, "party");

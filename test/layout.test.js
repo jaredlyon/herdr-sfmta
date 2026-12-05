@@ -17,12 +17,21 @@ test("a third agent on a tab gets a second west block; a fourth tab shares the s
   assert.equal(s.get("h").line, 2);
 });
 
-test("east stops mirror west stops and stay ordered", () => {
+test("both halves read left to right and stay ordered", () => {
   const W = 1146, len = 110;
   const west = stops(W, { half: 0, depth: 0, count: 1 }, len, 8);
   const east = stops(W, { half: 1, depth: 0, count: 1 }, len, 8);
-  for (const k of ["yard", "signal", "station"]) assert.equal(east[k], W - west[k] - len);
+  assert.ok(west.yard <= west.signal && west.signal < west.station && west.station + len < W / 2);
+  assert.ok(W / 2 < east.station && east.station <= east.signal && east.signal < east.yard && east.yard + len <= W);
+  for (const s of [west, east]) {
+    assert.equal(s.signal + len, s.mast - 2); // the nose stops just short of the mast
+    assert.ok(s.enter + len < 0 && s.exit >= W);
+  }
   assert.equal(east.mast, W - west.mast - 1);
-  assert.ok(west.yard <= west.signal && west.signal < west.station);
-  assert.ok(west.off + len < 0 && east.off >= W);
+  assert.equal(east.station - W / 2, W / 2 - (west.station + len)); // the same gap either side of the clock tower
+});
+
+test("a short block clamps the signal stop to the block's first stop", () => {
+  const s = stops(400, { half: 1, depth: 0, count: 1 }, 110, 8);
+  assert.equal(s.signal, s.station);
 });
