@@ -1,8 +1,9 @@
 # herdr-sfmta
 
-A San Francisco railway for the strip at the top of herdr-app. Every terminal pane of the first three tabs is a train:
-tab 1 runs the elevated line, tab 2 the street, tab 3 the subway; left panes run on the west half, right panes on the
-east half, and a plain shell idles in the yard. Later tabs get no trains. Trains run left to right only, and where a train is shows its state:
+A San Francisco railway for the strip at the top of herdr-app. Every agent in the first three tabs is a train:
+tab 1 runs the elevated line, tab 2 the street, tab 3 the subway; an agent in a left pane runs on the west half, one in
+a right pane on the east half. When an agent exits (its pane drops back to a shell) its train leaves by the right edge.
+Later tabs get no trains. Trains run left to right only, and where a train is shows its state:
 dark in the yard is idle, crossing the strip is working (it leaves by the right edge and comes back in from the left
 10 to 20 seconds later), stopped at a red signal is blocked, doors open at the Ferry Building is done.
 

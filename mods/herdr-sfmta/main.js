@@ -67,8 +67,9 @@ export default class SFMTA extends View {
     });
   }
 
-  // Every terminal pane of the shown space's first three tabs is a train, agent or plain shell (a shell idles
-  // in the yard). Tab 1 is the elevated line, 2 the street, 3 the subway; later tabs (btop) get none.
+  // Every terminal pane of the shown space's first three tabs that runs an agent is a train; when the agent exits
+  // (omp /exit leaves a shell) the train drives off the right edge. Tab 1 is the elevated line, 2 the street,
+  // 3 the subway; later tabs (btop) get none. A pane keeps its half (seat) whether or not its neighbour has a train.
   snapshot() {
     const space = spaces().find((s) => s.active) ?? spaces()[0];
     const tabs = new Map((space?.tabs ?? []).filter((t) => t.index <= 3).map((t) => [t.id, t]));
@@ -80,10 +81,11 @@ export default class SFMTA extends View {
       const seat = seats.get(p.tab) ?? 0;
       seats.set(p.tab, seat + 1);
       const a = agentOf.get(p.pane);
+      if (!a?.status) continue;
       trains.push({
-        address: p.terminal, agent: a?.address ?? null, status: a?.status ?? "idle", since: a?.since ?? null,
-        tab: p.tab, line: tab.index - 1, seat, tabName: tab.name, name: trainName(a?.title ?? p.title, tab.name),
-        pane: p.pane, title: a?.title ?? p.title, branch: p.branch ?? null, focused: p.focused,
+        address: p.terminal, agent: a.address, status: a.status, since: a.since ?? null,
+        tab: p.tab, line: tab.index - 1, seat, tabName: tab.name, name: trainName(a.title, tab.name),
+        pane: p.pane, title: a.title, branch: p.branch ?? null, focused: p.focused,
       });
     }
     return { agents: trains };
