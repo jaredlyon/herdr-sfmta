@@ -1,22 +1,24 @@
 // Where each train lives: its line, which half of the strip, and its stops. Pure.
-// Lines are tabs in order; a tab's first agent owns the west half, the second the east half.
+// Lines are tabs in order; a tab's even panes (left first) own the west half, odd panes the east half,
+// so a train keeps its half when the other pane's agent exits.
 // Every train faces and runs left to right, so each half reads yard/station, signal, station/yard from the left.
 
 export const YARD_INSET = 4, STATION_GAP = 20, SIGNAL_AT = 0.55, OFFSCREEN = 8;
 
-// agents: [{ address, tab }] in agents() order -> Map(address -> { line, half, depth, count })
+// agents: [{ address, tab, seat? }] in agents() order; seat = the pane's index among its tab's terminal panes
+// (default: the agent's index in its tab) -> Map(address -> { line, half, depth, count })
 export function slots(agents) {
-  const rank = new Map();
-  const byLine = [[], [], []];
+  const rank = new Map(), seen = new Map();
+  const halves = [[[], []], [[], []], [[], []]];
   for (const a of agents) {
     if (!rank.has(a.tab)) rank.set(a.tab, rank.size);
-    byLine[Math.min(rank.get(a.tab), 2)].push(a.address); // a 4th agent tab shares the subway
+    const k = seen.get(a.tab) ?? 0;
+    seen.set(a.tab, k + 1);
+    halves[Math.min(rank.get(a.tab), 2)][(a.seat ?? k) % 2].push(a.address); // a 4th agent tab shares the subway
   }
   const out = new Map();
-  byLine.forEach((list, line) => {
-    const count = [Math.ceil(list.length / 2), Math.floor(list.length / 2)];
-    list.forEach((address, j) => out.set(address, { line, half: j % 2, depth: Math.floor(j / 2), count: count[j % 2] }));
-  });
+  halves.forEach((pair, line) => pair.forEach((list, half) =>
+    list.forEach((address, depth) => out.set(address, { line, half, depth, count: list.length }))));
   return out;
 }
 

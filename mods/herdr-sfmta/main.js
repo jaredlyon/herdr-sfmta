@@ -68,11 +68,18 @@ export default class SFMTA extends View {
   }
 
   snapshot() {
-    const branch = new Map(panes().map((p) => [p.pane, p.branch]));
+    const branch = new Map(), seat = new Map(), seats = new Map();
+    for (const p of panes()) {
+      branch.set(p.pane, p.branch);
+      if (!p.terminal) continue; // mod panes take no seat
+      const k = seats.get(p.tab) ?? 0;
+      seat.set(p.pane, k);
+      seats.set(p.tab, k + 1);
+    }
     return {
       agents: agents().map((a) => ({
         address: a.address, status: a.status, since: a.since, tab: a.tab, tabName: a.tab_name, name: trainName(a.title, a.tab_name),
-        pane: a.pane, title: a.title, branch: branch.get(a.pane) ?? null, focused: a.focused,
+        pane: a.pane, seat: seat.get(a.pane), title: a.title, branch: branch.get(a.pane) ?? null, focused: a.focused,
       })),
     };
   }

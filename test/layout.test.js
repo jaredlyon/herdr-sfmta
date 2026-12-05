@@ -10,6 +10,12 @@ test("six agents on three tabs fill both halves of each line", () => {
     [[0, 0, 0, 1], [0, 1, 0, 1], [1, 0, 0, 1], [1, 1, 0, 1], [2, 0, 0, 1], [2, 1, 0, 1]]);
 });
 
+test("a right-pane agent keeps the east half when the left pane has no agent", () => {
+  const s = slots([{ address: "b", tab: "x", seat: 1 }, { address: "c", tab: "y", seat: 0 }, { address: "d", tab: "y", seat: 1 }]);
+  assert.deepEqual(s.get("b"), { line: 0, half: 1, depth: 0, count: 1 });
+  assert.deepEqual(s.get("c"), { line: 1, half: 0, depth: 0, count: 1 });
+});
+
 test("a third agent on a tab gets a second west block; a fourth tab shares the subway", () => {
   const s = slots([...six, { address: "g", tab: "x" }, { address: "h", tab: "w" }]);
   assert.deepEqual(s.get("g"), { line: 0, half: 0, depth: 1, count: 2 });
