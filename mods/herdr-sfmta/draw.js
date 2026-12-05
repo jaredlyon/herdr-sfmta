@@ -10,9 +10,10 @@ const file = (key, flip, phase) => {
   const s = SPRITES[key];
   return `mods/herdr-sfmta/art/${key}${flip && s.flip ? ".flip" : ""}${s.phased ? "." + phase : ""}.svg`;
 };
-// Two stacked layers shown alternately, each fully on or off (opacity clamps to 0..1).
+// Two stacked layers shown alternately (opacity clamps to 0..1). The swings add up to more than 2, so at the
+// swap both layers are opaque for a moment: with less, both are part see-through and the scene shows through.
 const blink = (el, ms, second) =>
-  el.loop("opacity", second ? { from: 41, to: -40, period: ms * 2, easing: "linear" } : { from: -40, to: 41, period: ms * 2, easing: "linear" });
+  el.loop("opacity", second ? { from: 42, to: -39, period: ms * 2, easing: "linear" } : { from: -39, to: 42, period: ms * 2, easing: "linear" });
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const TONE = { ok: "#ffb000", bad: "#ff4b3e", good: "#4be07a", off: "#6b7280" };
