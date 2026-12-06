@@ -1,4 +1,32 @@
 {
+  "preview": "layouts/herdr-sfmta.png",
+  "options": {
+    "levels": {
+      "kind": "choice", "label": "Train levels",
+      "description": "How each agent's train gets its level and side. Spread out fills the railway in the order agents start.",
+      "default": "spread",
+      "choices": [
+        { "value": "spread", "label": "Spread out" },
+        { "value": "tab", "label": "By tab" },
+        { "value": "space", "label": "By space" },
+        { "value": "program", "label": "By program" }
+      ]
+    },
+    "scope": {
+      "kind": "choice", "label": "Trains for", "description": "Which agents get a train.", "default": "all",
+      "choices": [ { "value": "all", "label": "Every space" }, { "value": "shown", "label": "Shown space only" } ]
+    },
+    "display_scale": {
+      "kind": "choice", "label": "Display scaling",
+      "description": "Your screen's scaling. Change it if the pixels look uneven.", "default": "auto",
+      "choices": [
+        { "value": "auto", "label": "Auto" }, { "value": "100", "label": "100%" }, { "value": "125", "label": "125%" },
+        { "value": "150", "label": "150%" }, { "value": "175", "label": "175%" }, { "value": "200", "label": "200%" }
+      ]
+    },
+    "bell": { "kind": "switch", "label": "Cable-car bell", "description": "Ring a bell when an agent finishes.", "default": true },
+    "weather": { "kind": "switch", "label": "Live weather", "description": "Ask api.weather.gov for San Francisco's weather every 10 minutes.", "default": true }
+  },
   "id": "root",
   "type": "row",
   "children": [

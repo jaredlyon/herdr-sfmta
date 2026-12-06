@@ -19,6 +19,7 @@ const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const TONE = { ok: "#ffb000", bad: "#ff4b3e", good: "#4be07a", off: "#6b7280" };
 const BOB_MS = 200; // one rolling frame; the two frames bob the car bodies
 const DIP_MS = 500; // how long a flickering lamp stays dim
+const FLIP_MS = 3000; // one departure-board row per beat
 // Shows `el` (a lamp's dim overlay) for DIP_MS once every `period`: it is opaque only at the top of the swing.
 // Hidden to start with, so a new overlay doesn't flash before its loop takes over.
 const dip = (el, period) => el.opacity(0).loop("opacity", { from: 8 * (1 - period / DIP_MS), to: 8, period, easing: "linear" });
@@ -157,16 +158,24 @@ export function scene(v, c) {
       .child(div().px(4).rounded(3).bg("#1c345a").text_color("#ffffff").text_size(9).whitespace_nowrap().child(name)));
   });
   // 12. Departure boards.
-  [v.board.west, v.board.east].forEach((rows, i) => {
+  [v.board.west, v.board.east].forEach((cells, i) => {
     const b = center.boards[i];
-    push(box(mid + b.x, b.y, b.w, b.h).id(i ? "board-e" : "board-w").bg("#0d0f14").flex().flex_col().children(rows.map((row, j) => {
-      const el = div().h((b.h / 3) * P).w_full();
-      if (!row) return el.id(`row:${i}:${j}`);
-      const text = (s) => div().text_size(9).text_color(TONE[row.tone]).whitespace_nowrap().child(s);
-      // centred in the row, so the bottom row's text keeps clear of the frame
-      return el.id(`row:${row.address}`).flex().flex_row().items_center().justify_between().px(3)
-        .cursor_pointer().on_click(() => c.ui.onClick(row.address))
-        .children([text(cut(row.name, 10)), text(row.text)]);
+    push(box(mid + b.x, b.y, b.w, b.h).id(i ? "board-e" : "board-w").bg("#0d0f14").flex().flex_col().children(cells.map((cell, j) => {
+      const el = div().id(`row:${i}:${j}`).h((b.h / 3) * P).w_full();
+      if (!cell) return el;
+      const row = (el, r) => {
+        const text = (s) => div().text_size(9).text_color(TONE[r.tone]).whitespace_nowrap().child(s);
+        // centred in the row, so the bottom row's text keeps clear of the frame
+        return el.flex().flex_row().items_center().justify_between().px(3)
+          .children([text(cut(r.name, 10)), text(r.text)]);
+      };
+      const target = el.cursor_pointer().on_click(() => c.ui.onClick(cell.focus));
+      const K = cell.rows.length, S = 60;
+      if (K === 1) return row(target, cell.rows[0]);
+      return target.relative().children(cell.rows.map((r, k) => {
+        const layer = row(div().id(`flip:${i}:${j}:${k}`).absolute().size_full().bg("#0d0f14"), r);
+        return k ? layer.opacity(0).loop("opacity", { from: (-S * k) / K, to: S * (1 - k / K), period: 2 * K * FLIP_MS, easing: "linear" }) : layer;
+      }));
     })));
   });
   // 13. The hovered train with its card, and its line's platform edge over its wheels again.
@@ -193,8 +202,12 @@ function train(t, c, oy, card = false) {
   const { P, phase } = c;
   const h = SPRITES[`${t.sheet}.lit`].h;
   const rail = SCENE.lines[t.line].railY;
-  const body = (frame) => image(file(`${t.sheet}.${frame}`, false, phase)).absolute().left(0).top(0).w(t.len * P).h(h * P);
-  const kids = t.frame === "roll" ? [blink(body("roll-a"), BOB_MS, false), blink(body("roll-b"), BOB_MS, true)] : [body(t.frame)];
+  const kids = t.parts.flatMap((part) => {
+    const ph = SPRITES[`${part.sheet}.lit`].h;
+    const body = (frame) => image(file(`${part.sheet}.${frame}`, false, phase))
+      .absolute().left(part.x * P).top((h - ph) * P).w(part.w * P).h(ph * P);
+    return t.frame === "roll" ? [blink(body("roll-a"), BOB_MS, false), blink(body("roll-b"), BOB_MS, true)] : [body(t.frame)];
+  });
   if (t.balloon) { // above the cab at the front, its tail pointing down at the cab
     const b = SPRITES[`balloon.${t.balloon}`];
     kids.push(image(file(`balloon.${t.balloon}`, false, phase)).absolute().left((t.len - 6) * P).top(-(b.h + 1) * P).w(b.w * P).h(b.h * P)
@@ -203,7 +216,7 @@ function train(t, c, oy, card = false) {
   const s = t.info.status;
   const [bg, fg] = t.info.focused ? [theme().accent ?? "#f2c14e", "#0a0c14"]
     : s === "blocked" ? ["#b3261e", "#ffffff"] : s === "done" ? ["#1f7a3f", "#ffffff"] : ["#0a0c14cc", "#ffffff"];
-  kids.push(div().absolute().left(0).top(-9 * P).w(t.len * P).flex().flex_row().justify_center()
+  kids.push(div().absolute().left(t.parts[0].x * P).top(-9 * P).w(t.parts[0].w * P).flex().flex_row().justify_center()
     .child(div().px(4).rounded(4).bg(bg).text_color(fg).text_size(10).whitespace_nowrap().child(t.label)));
   if (card) {
     // A child of the train, so it travels with it. Clamped against where the train is headed.

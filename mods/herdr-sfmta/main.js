@@ -1,18 +1,21 @@
 // herdr-sfmta: a San Francisco railway where every coding agent is a train. Trains run left to right and
 // where one stops is its state: yard = idle, crossing the strip = working, red signal = blocked, Ferry Building = done.
-// Layout block props: { demo: true } plays the scripted demo, { demo: "still" } the all-idle scene.
-// world.js decides where trains are; draw.js draws them; this file feeds them Herdr's live data.
+// Layout block props: { demo: true } plays the scripted demo, "still" shows six idle trains, "busy" twelve.
+// world.js decides where trains are; draw.js draws them; this file places Herdr's agents using live layout options.
 import { View, div } from "gpui-kit";
-import { agents, panes, spaces, settings, props, run, setAgentOrder, readTextFile, appHome, playSound, checking, window as hostWindow } from "herdr";
+import { agents, panes, spaces, terminals, settings, layoutOptions, props, run, setAgentOrder, readTextFile, appHome, playSound, checking, window as hostWindow } from "herdr";
 import { createWorld, step, trainName } from "./world.js";
 import { scene } from "./draw.js";
 import { lightAt, normalizeReading, fresh, CLEAR } from "./sky.js";
 import { season } from "./calendar.js";
 import { nightOf } from "./crown.js";
 import { demoSnapshot, demoNextChange } from "./demo.js";
+import { sfClock } from "./sftime.js";
+import { assign, cleanPins, countHelpers } from "./placement.js";
 import { SCENE } from "./art.gen.js";
 
 const WEATHER = "herdr-sfmta.weather";
+const PLACES = "herdr-sfmta.places";
 const NWS = "https://api.weather.gov/stations/KSFO/observations?limit=12";
 
 export default class SFMTA extends View {
@@ -20,7 +23,15 @@ export default class SFMTA extends View {
     this.demo = props()?.demo ?? false;
     this.size = null; // unknown until the first layout; stepping at a guessed size snaps every train
     this.zoom = 1;
-    this.config = { deviceScale: 1.5, sounds: true, weather: true };
+    this.pins = [];
+    this.demoPlaces = {};
+    try {
+      this.placesText = localStorage.getItem(PLACES) ?? "{}";
+      this.places = JSON.parse(this.placesText);
+    } catch {
+      this.placesText = "{}";
+      this.places = {};
+    }
     this.hover = null;
     this.wakeAt = null;
     this.world = createWorld(this.demo ? { gap: [2000, 5000] } : {}); // short waits so the two-minute demo shows every state
@@ -30,7 +41,11 @@ export default class SFMTA extends View {
     cx.spawn(async (cx) => {
       const text = await readTextFile(`${appHome()}/mods/herdr-sfmta/config.json`);
       if (text) {
-        try { this.config = { ...this.config, ...JSON.parse(text) }; } catch (e) { console.log(`herdr-sfmta: config.json is not valid JSON: ${e}`); }
+        try {
+          const { pins, dropped } = cleanPins(JSON.parse(text)?.pins);
+          this.pins = pins;
+          if (dropped) console.log(`herdr-sfmta: ignored ${dropped} invalid pin(s) in config.json`);
+        } catch (e) { console.log(`herdr-sfmta: config.json is not valid JSON: ${e}`); }
       }
       cx.notify();
       this.refreshWeather(cx);
@@ -50,8 +65,13 @@ export default class SFMTA extends View {
     };
   }
 
+  opts() {
+    const o = layoutOptions();
+    return { levels: o.levels ?? "spread", scope: o.scope ?? "all", display_scale: o.display_scale ?? "auto", bell: o.bell ?? true, weather: o.weather ?? true };
+  }
+
   refreshWeather(cx) {
-    if (checking() || this.demo || !this.config.weather || hostWindow()?.visible === false) return;
+    if (checking() || this.demo || !this.opts().weather || hostWindow()?.visible === false) return;
     cx.spawn(async (cx) => {
       try {
         const r = await fetch(NWS, { headers: { "User-Agent": "herdr-sfmta (github.com/jaredlyon/herdr-sfmta)", Accept: "application/geo+json" } });
@@ -67,32 +87,49 @@ export default class SFMTA extends View {
     });
   }
 
-  // Every terminal pane of the shown space's first three tabs that runs an agent is a train; when the agent exits
-  // (omp /exit leaves a shell) the train drives off the right edge. Tab 1 is the elevated line, 2 the street,
-  // 3 the subway; later tabs (btop) get none. A pane keeps its half (seat) whether or not its neighbour has a train.
-  snapshot() {
-    const space = spaces().find((s) => s.active) ?? spaces()[0];
-    const tabs = new Map((space?.tabs ?? []).filter((t) => t.index <= 3).map((t) => [t.id, t]));
+  // Terminal panes with an agent status get trains across all spaces, or only the shown space.
+  // Shells keep their pane-order seat for By tab; persistent places keep the other rules stable across exits.
+  snapshot(o) {
+    const allSpaces = spaces(), tabOf = new Map();
+    allSpaces.forEach((space, spaceIndex) => {
+      for (const tab of space.tabs) tabOf.set(tab.id, { tab, space, spaceIndex });
+    });
+    const scope = new Set((o.scope === "shown" ? [allSpaces.find((s) => s.active) ?? allSpaces[0]] : allSpaces).filter(Boolean).map((s) => s.id));
     const agentOf = new Map(agents().map((a) => [a.pane, a]));
-    const seats = new Map(), trains = [];
+    const seats = new Map(), list = [], alive = new Set();
     for (const p of panes()) {
-      const tab = tabs.get(p.tab);
-      if (!tab || !p.terminal) continue; // mod panes take no seat
+      if (!p.terminal) continue; // mod panes take no seat
       const seat = seats.get(p.tab) ?? 0;
       seats.set(p.tab, seat + 1);
       const a = agentOf.get(p.pane);
       if (!a?.status) continue;
-      trains.push({
+      alive.add(p.terminal);
+      const entry = tabOf.get(p.tab);
+      if (!entry || !scope.has(entry.space.id)) continue;
+      const { tab, space, spaceIndex } = entry;
+      const program = a.program?.key ?? a.app ?? "", programName = a.program?.name ?? a.app ?? "";
+      list.push({
         address: p.terminal, agent: a.address, status: a.status, since: a.since ?? null,
-        tab: p.tab, line: tab.index - 1, seat, tabName: tab.name, name: trainName(a.title, tab.name),
+        seat, tabIndex: tab.index, tabName: tab.name, spaceIndex, spaceName: space.name, program, programName,
+        name: trainName({ title: a.title, paneName: a.pane_name, tabName: tab.name, tabNamed: tab.named,
+          programName, programKey: a.program?.key, app: a.app, address: p.terminal }),
         pane: p.pane, title: a.title, branch: p.branch ?? null, focused: p.focused,
       });
     }
-    return { agents: trains };
+    const helpers = countHelpers(alive, terminals());
+    const { placed, memory } = assign(list, { levels: o.levels, pins: this.pins }, this.places, alive);
+    const text = JSON.stringify(memory);
+    if (text !== this.placesText) {
+      localStorage.setItem(PLACES, text);
+      this.placesText = text;
+      this.places = memory;
+    }
+    return { agents: list.map((a, i) => ({ ...a, ...placed[i], helpers: helpers.get(a.address) ?? 0 })) };
   }
 
   render(cx) {
     const now = Date.now();
+    const o = this.opts();
     const root = div().id("sfmta").size_full().relative().overflow_hidden()
       .on_size_change((size, cx) => {
         const z = Number(settings().zoom) || 1;
@@ -101,20 +138,28 @@ export default class SFMTA extends View {
         cx.notify();
       });
     if (!this.size) return root;
-    const P = 3 / ((Number(this.config.deviceScale) || 1.5) * this.zoom);
+    const ds = o.display_scale === "auto" ? (hostWindow()?.platform === "macos" ? 2 : 1) : Number(o.display_scale) / 100;
+    const k = Math.max(1, Math.floor((this.size.height * this.zoom * ds) / SCENE.h + 0.02));
+    const P = k / (ds * this.zoom);
     const W = Math.floor(this.size.width / P), H = Math.floor(this.size.height / P);
-    const snap = this.demo ? demoSnapshot(now - this.t0, this.t0, this.demo === "still") : this.snapshot();
-    const v = (this.view = step(this.world, { width: W, agents: snap.agents }, now));
+    const snap = this.demo ? demoSnapshot(now - this.t0, this.t0, this.demo) : this.snapshot(o);
+    let agents = snap.agents;
+    if (this.demo) {
+      const { placed, memory } = assign(agents, { levels: "spread", pins: [] }, this.demoPlaces);
+      this.demoPlaces = memory;
+      agents = agents.map((a, i) => ({ ...a, ...placed[i] }));
+    }
+    const v = (this.view = step(this.world, { width: W, levels: this.demo ? "spread" : o.levels, agents }, now));
     // A train's first frame sits at its segment start, so the next frame's `left` change is animated.
     const entering = new Set(v.trains.filter((t) => !this.drawn.has(t.id) && t.seg.from !== t.seg.to && now < t.seg.t0 + t.seg.dur).map((t) => t.id));
     this.drawn = new Set(v.trains.map((t) => t.id));
     if (entering.size) cx.timer.after(16, (cx) => cx.notify());
     if (!this.demo) setAgentOrder(snap.agents.flatMap((a) => (a.agent ? [a.agent] : [])));
-    if (v.events.includes("bell") && this.config.sounds && !this.demo) playSound("mods/herdr-sfmta/bell.mp3");
-    const d = new Date(now);
-    const light = lightAt(d);
+    if (v.events.includes("bell") && o.bell && !this.demo) playSound("mods/herdr-sfmta/bell.mp3");
+    const c = sfClock(now);
+    const light = lightAt(c);
     const phase = this.demo ? snap.phase : light.phase;
-    const weather = this.demo ? snap.weather : (this.config.weather && fresh(this.weather, now)) || CLEAR;
+    const weather = this.demo ? snap.weather : (o.weather && fresh(this.weather, now)) || CLEAR;
     // Wake up when the scene next changes on its own (a leg ends, an off-screen wait ends, the party stops).
     const wake = Math.min(v.nextWake ?? Infinity, this.demo === true ? this.t0 + demoNextChange(now - this.t0) : Infinity);
     if (Number.isFinite(wake) && wake !== this.wakeAt) {
@@ -123,7 +168,7 @@ export default class SFMTA extends View {
       this.wakeTask = cx.timer.after(Math.max(16, wake - now + 5), (cx) => { this.wakeAt = null; cx.notify(); });
     }
     return root.bg(SCENE.sky.bands[phase][0]).children(scene(v, {
-      P, W, H, now, phase, light, weather, season: season(d), night: nightOf(d), clock: { h: d.getHours(), m: d.getMinutes() }, hover: this.hover, ui: this.ui, entering,
+      P, W, H, now, phase, light, weather, season: season(c), night: nightOf(c), clock: { h: c.hours, m: c.minutes }, hover: this.hover, ui: this.ui, entering,
     }));
   }
 }

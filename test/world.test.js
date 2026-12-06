@@ -1,12 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, step, posAt, trainName, legs, gapMs, GAP, ENTRY_CLEAR } from "../mods/herdr-sfmta/world.js";
+import { createWorld, step, posAt, trainName, legs, gapMs, GAP, ENTRY_CLEAR, MAX_CARS, SPEED } from "../mods/herdr-sfmta/world.js";
 import { slots, stops } from "../mods/herdr-sfmta/layout.js";
 import { SPRITES, SCENE } from "../mods/herdr-sfmta/art.gen.js";
 
 const W = 1146;
-const TABS = ["rhea", "rhea", "athena", "athena", "side", "side"];
-const agent = (i, status, since = null) => ({ address: `t${i}`, status, since, tab: TABS[i - 1], tabName: TABS[i - 1], name: `A${i}`, pane: `p${i}`, title: "", branch: null, focused: false });
+const TABS = ["north", "north", "mid", "mid", "south", "south"];
+const NAMES = ["MISSION", "CASTRO", "SUNSET", "HAIGHT", "MARINA", "PRESIDIO", "RICHMOND", "DOGPATCH"];
+const agent = (i, status, since = null) => ({
+  address: `t${i}`, status, since, tabName: TABS[i - 1], name: NAMES[i - 1], pane: `p${i}`, title: "", branch: null, focused: false,
+  line: Math.floor((i - 1) / 2), half: (i - 1) % 2, rank: 0, helpers: 0, pinned: false,
+  tabIndex: Math.floor((i - 1) / 2) + 1, spaceIndex: 0, spaceName: "main", programName: "omp",
+});
 const six = (statuses, since = null) => statuses.map((s, i) => agent(i + 1, s, since));
 const IDLE = Array(6).fill("idle");
 const only = (i, status) => six(IDLE.map((s, k) => (k === i - 1 ? status : s)));
@@ -20,13 +25,13 @@ const train = (v, address) => v.trains.find((t) => t.address === address);
 function play(w, agents, from, until, { each, stop } = {}) {
   let t = from, v;
   for (;;) {
-    v = step(w, { width: W, agents }, t);
+    v = step(w, { width: W, levels: "tab", agents }, t);
     each?.(v, t);
     if (stop?.(v, t)) return { v, t };
     if (v.nextWake == null || v.nextWake > until) break;
     t = Math.max(v.nextWake, t + 1);
   }
-  return { v: step(w, { width: W, agents }, until), t: until };
+  return { v: step(w, { width: W, levels: "tab", agents }, until), t: until };
 }
 const at = (w, address, now) => posAt(w.trains.get(address), now);
 
@@ -54,7 +59,7 @@ test("gaps stay inside GAP and differ between laps", () => {
 
 test("first load places trains at the stop for their status", () => {
   const a = six(["idle", "blocked", "done", "idle", "idle", "idle"]);
-  const v = step(createWorld(), { width: W, agents: a }, 0);
+  const v = step(createWorld(), { width: W, levels: "tab", agents: a }, 0);
   assert.equal(train(v, "t1").seg.to, stopsOf(a, "t1").yard);
   assert.equal(train(v, "t1").frame, "dark");
   assert.equal(train(v, "t2").seg.to, stopsOf(a, "t2").signal);
@@ -66,10 +71,10 @@ test("first load places trains at the stop for their status", () => {
 
 test("a working train runs off the right edge, waits 10 to 20 s off screen and comes in from the left; it never reverses", () => {
   const w = createWorld();
-  step(w, { width: W, agents: six(IDLE) }, 0);
+  step(w, { width: W, levels: "tab", agents: six(IDLE) }, 0);
   const a = only(1, "working");
   const st = stopsOf(a, "t1");
-  let v = step(w, { width: W, agents: a }, 1000);
+  let v = step(w, { width: W, levels: "tab", agents: a }, 1000);
   assert.equal(train(v, "t1").frame, "roll");
   assert.equal(w.trains.get("t1").target, st.exit);
   assert.equal(train(v, "t1").id, "t:t1:0");
@@ -96,11 +101,11 @@ test("a working train runs off the right edge, waits 10 to 20 s off screen and c
 
 test("blocked with the signal ahead: the train brakes straight into it", () => {
   const w = createWorld();
-  step(w, { width: W, agents: six(IDLE) }, 0);
+  step(w, { width: W, levels: "tab", agents: six(IDLE) }, 0);
   const a = only(1, "blocked");
   const st = stopsOf(a, "t1");
   assert.ok(st.signal > st.yard);
-  let v = step(w, { width: W, agents: a }, 1000);
+  let v = step(w, { width: W, levels: "tab", agents: a }, 1000);
   assert.equal(v.signals.find((s) => s.id === "s:0:0:0").red, true);
   assert.equal(w.trains.get("t1").target, st.signal);
   ({ v } = play(w, a, 1001, 60_000));
@@ -114,11 +119,11 @@ test("blocked with the signal ahead: the train brakes straight into it", () => {
 test("blocked after passing the signal: the train goes round without waiting and stops at it", () => {
   const w = createWorld();
   const start = only(1, "done"); // standing at the station, past the signal
-  step(w, { width: W, agents: start }, 0);
+  step(w, { width: W, levels: "tab", agents: start }, 0);
   const a = only(1, "blocked");
   const st = stopsOf(a, "t1");
   assert.ok(st.signal < st.station);
-  let v = step(w, { width: W, agents: a }, 1000);
+  let v = step(w, { width: W, levels: "tab", agents: a }, 1000);
   assert.equal(w.trains.get("t1").target, st.exit);
   const wrap = play(w, a, 1001, 60_000, { stop: (v) => train(v, "t1").id === "t:t1:1" });
   assert.equal(train(wrap.v, "t1").frame, "roll", "comes straight back in");
@@ -130,14 +135,14 @@ test("blocked after passing the signal: the train goes round without waiting and
 
 test("the signal turns red in the step the agent blocks, even with its train off screen", () => {
   const w = createWorld();
-  step(w, { width: W, agents: six(IDLE) }, 0);
+  step(w, { width: W, levels: "tab", agents: six(IDLE) }, 0);
   const work = only(1, "working");
   const st = stopsOf(work, "t1");
   const off = play(w, work, 1000, 60_000, { stop: (v) => train(v, "t1").id === "t:t1:1" });
   assert.equal(train(off.v, "t1").seg.to, st.enter);
   assert.equal(off.v.signals.find((s) => s.id === "s:0:0:0").red, false);
   const a = only(1, "blocked");
-  let v = step(w, { width: W, agents: a }, off.t + 500); // well inside the 10 s wait
+  let v = step(w, { width: W, levels: "tab", agents: a }, off.t + 500); // well inside the 10 s wait
   assert.equal(v.signals.find((s) => s.id === "s:0:0:0").red, true);
   assert.equal(train(v, "t1").frame, "roll", "no more waiting once it has to stop");
   ({ v } = play(w, a, off.t + 501, 120_000));
@@ -147,9 +152,9 @@ test("the signal turns red in the step the agent blocks, even with its train off
 test("done to idle: a west train goes round to its yard and goes dark; an east train rolls straight on", () => {
   const w = createWorld();
   const done = six(["done", "done", ...IDLE.slice(2)]);
-  step(w, { width: W, agents: done }, 0);
+  step(w, { width: W, levels: "tab", agents: done }, 0);
   const a = six(IDLE);
-  let v = step(w, { width: W, agents: a }, 1000);
+  let v = step(w, { width: W, levels: "tab", agents: a }, 1000);
   assert.equal(w.trains.get("t1").target, stopsOf(a, "t1").exit);
   assert.equal(w.trains.get("t2").target, stopsOf(a, "t2").yard);
   ({ v } = play(w, a, 1001, 120_000));
@@ -183,23 +188,23 @@ test("a train comes in only when the rolling trains on its line are past the ent
 
 test("the bell rings on done but not on first load", () => {
   const w = createWorld();
-  assert.deepEqual(step(w, { width: W, agents: only(2, "done") }, 0).events, []);
-  assert.deepEqual(step(w, { width: W, agents: six(["done", "done", ...IDLE.slice(2)]) }, 1000).events, ["bell"]);
-  assert.deepEqual(step(w, { width: W, agents: six(["done", "done", ...IDLE.slice(2)]) }, 2000).events, []);
+  assert.deepEqual(step(w, { width: W, levels: "tab", agents: only(2, "done") }, 0).events, []);
+  assert.deepEqual(step(w, { width: W, levels: "tab", agents: six(["done", "done", ...IDLE.slice(2)]) }, 1000).events, ["bell"]);
+  assert.deepEqual(step(w, { width: W, levels: "tab", agents: six(["done", "done", ...IDLE.slice(2)]) }, 2000).events, []);
 });
 
 test("a new agent comes in from the left; a removed one leaves by the right and is deleted", () => {
   const w = createWorld();
-  step(w, { width: W, agents: six(IDLE).slice(0, 5) }, 0);
+  step(w, { width: W, levels: "tab", agents: six(IDLE).slice(0, 5) }, 0);
   const a = six(IDLE);
   const st = stopsOf(a, "t6");
-  let v = step(w, { width: W, agents: a }, 1000);
+  let v = step(w, { width: W, levels: "tab", agents: a }, 1000);
   assert.equal(train(v, "t6").seg.from, st.enter);
   assert.equal(train(v, "t6").frame, "roll");
   assert.equal(w.trains.get("t6").target, st.yard);
   ({ v } = play(w, a, 1001, 60_000));
   assert.equal(train(v, "t6").seg.to, st.yard);
-  v = step(w, { width: W, agents: a.slice(0, 5) }, 61_000);
+  v = step(w, { width: W, levels: "tab", agents: a.slice(0, 5) }, 61_000);
   assert.equal(w.trains.get("t6").leaving, true);
   assert.equal(w.trains.get("t6").target, st.exit);
   assert.equal(v.signals.length, 5);
@@ -211,37 +216,117 @@ test("a new agent comes in from the left; a removed one leaves by the right and 
 
 test("three dones in five minutes throw one party per cooldown", () => {
   const w = createWorld();
-  step(w, { width: W, agents: six(IDLE) }, 0);
-  const finish = (n, at) => step(w, { width: W, agents: six(IDLE.map((s, i) => (i < n ? "done" : s))) }, at);
+  step(w, { width: W, levels: "tab", agents: six(IDLE) }, 0);
+  const finish = (n, at) => step(w, { width: W, levels: "tab", agents: six(IDLE.map((s, i) => (i < n ? "done" : s))) }, at);
   assert.equal(finish(1, 1000).party, false);
   assert.equal(finish(2, 2000).party, false);
   assert.equal(finish(3, 3000).party, true);
-  step(w, { width: W, agents: six(IDLE) }, 4000);
+  step(w, { width: W, levels: "tab", agents: six(IDLE) }, 4000);
   for (let n = 1; n <= 3; n++) assert.equal(finish(n, 70_000 + n * 1000).party, false); // the first party is over; the cooldown holds
 });
 
 test("coconut, needs and the departure boards", () => {
-  assert.equal(step(createWorld(), { width: W, agents: six(IDLE) }, 0).coconut, "nap");
-  assert.equal(step(createWorld(), { width: W, agents: only(1, "working") }, 0).coconut, "nap");
-  assert.equal(step(createWorld(), { width: W, agents: only(1, "done") }, 0).coconut, "sit");
-  assert.equal(step(createWorld(), { width: W, agents: six(["done", "blocked", ...IDLE.slice(2)]) }, 0).coconut, "flag");
+  assert.equal(step(createWorld(), { width: W, levels: "tab", agents: six(IDLE) }, 0).coconut, "nap");
+  assert.equal(step(createWorld(), { width: W, levels: "tab", agents: only(1, "working") }, 0).coconut, "nap");
+  assert.equal(step(createWorld(), { width: W, levels: "tab", agents: only(1, "done") }, 0).coconut, "sit");
+  assert.equal(step(createWorld(), { width: W, levels: "tab", agents: six(["done", "blocked", ...IDLE.slice(2)]) }, 0).coconut, "flag");
   const a = [agent(1, "working", 0), agent(2, "done", 500), agent(3, "blocked", 300_000), agent(4, "idle"), agent(5, "done", 100), agent(6, "blocked", 200_000)];
-  const v = step(createWorld(), { width: W, agents: a }, 600_000);
+  const v = step(createWorld(), { width: W, levels: "tab", agents: a }, 600_000);
   assert.equal(v.coconut, "flag");
   assert.deepEqual(v.needs, ["t6", "t3", "t5", "t2"]);
-  assert.deepEqual(v.board.west.map((r) => [r.name, r.text, r.tone]), [["A1", "ON TIME", "ok"], ["A3", "DELAYED 5m", "bad"], ["A5", "ARRIVED 9m", "good"]]);
-  assert.deepEqual(v.board.east.map((r) => [r.name, r.text, r.tone]), [["A2", "ARRIVED 9m", "good"], ["A4", "IN YARD", "off"], ["A6", "DELAYED 6m", "bad"]]);
-  assert.deepEqual(v.signs, ["rhea", "athena", "side"]);
-  assert.equal(train(v, "t3").label, "A3 5m");
+  assert.deepEqual(v.board.west.map((c) => c.rows.map((r) => [r.name, r.text, r.tone])), [[["MISSION", "ON TIME", "ok"]], [["SUNSET", "DELAYED 5m", "bad"]], [["MARINA", "ARRIVED 9m", "good"]]]);
+  assert.deepEqual(v.board.east.map((c) => c.rows.map((r) => [r.name, r.text, r.tone])), [[["CASTRO", "ARRIVED 9m", "good"]], [["HAIGHT", "IN YARD", "off"]], [["PRESIDIO", "DELAYED 6m", "bad"]]]);
+  assert.deepEqual(v.signs, ["north", "mid", "south"]);
+  assert.equal(train(v, "t3").label, "SUNSET 5m");
 });
 
 test("an all-idle settled scene never wakes", () => {
   const w = createWorld();
-  step(w, { width: W, agents: six(IDLE) }, 0);
-  assert.equal(step(w, { width: W, agents: six(IDLE) }, 5000).nextWake, null);
+  step(w, { width: W, levels: "tab", agents: six(IDLE) }, 0);
+  assert.equal(step(w, { width: W, levels: "tab", agents: six(IDLE) }, 5000).nextWake, null);
 });
 
-test("train names come from the omp session name, else the tab", () => {
-  assert.equal(trainName("π 🖼️ IMAGE: resize", "tab"), "IMAGE");
-  assert.equal(trainName("zsh", "side"), "side");
+test("a board cell keeps every train, with the longest-blocked train as its focus", () => {
+  const agents = [agent(1, "idle"), agent(2, "blocked", 100), agent(3, "done", 0), agent(4, "working"),
+    agent(5, "blocked", 0), agent(6, "done", 100), agent(7, "working")]
+    .map((a, rank) => ({ ...a, line: 0, half: 0, rank }));
+  const v = step(createWorld(), { width: W, levels: "tab", agents }, 1000);
+  assert.deepEqual(v.board.west[0].rows.map((r) => r.address), ["t5", "t2", "t3", "t6", "t4", "t7", "t1"]);
+  assert.equal(v.board.west[0].focus, "t5");
+  assert.equal(v.board.west[1], null);
+  assert.deepEqual(v.board.east, [null, null, null]);
+});
+
+test("signs follow the level rule, ignoring pinned trains", () => {
+  const agents = six(IDLE);
+  assert.deepEqual(step(createWorld(), { width: W, levels: "spread", agents }, 0).signs, [null, null, null]);
+  assert.deepEqual(step(createWorld(), { width: W, levels: "space", agents }, 0).signs, ["main", "main", "main"]);
+  const named = [{ ...agent(1, "idle"), pinned: true, tabName: "pinned", spaceName: "pinned" },
+    { ...agent(2, "idle"), tabIndex: 5, tabName: "later", spaceIndex: 5, spaceName: "later", programName: "Claude" },
+    { ...agent(3, "idle"), line: 0, tabIndex: 2, tabName: "earlier", spaceIndex: 2, spaceName: "earlier", programName: "Codex" }];
+  assert.deepEqual(step(createWorld(), { width: W, levels: "tab", agents: named }, 0).signs, ["earlier", null, null]);
+  assert.deepEqual(step(createWorld(), { width: W, levels: "space", agents: named }, 0).signs, ["earlier", null, null]);
+  assert.deepEqual(step(createWorld(), { width: W, levels: "program", agents: named }, 0).signs, ["Claude", null, null]);
+});
+
+test("helper cars fit their block, with undisplayed helpers on the label", () => {
+  const w = createWorld();
+  const a = { ...agent(1, "idle"), helpers: 2 }, car = SCENE.cars["bart-classic"];
+  const width = SPRITES[`${car.sheets[0]}.lit`].w;
+  let t = train(step(w, { width: W, levels: "tab", agents: [a] }, 0), a.address);
+  assert.equal(t.parts.length, 3);
+  assert.equal(t.len, 108 + 2 * (car.gap + width));
+  assert.deepEqual(t.parts.map((p) => p.x), [2 * (car.gap + width), car.gap + width, 0]);
+  assert.equal(t.seg.to, stops(W, slots([a]).get(a.address), t.len, SCENE.center.tower).yard);
+  assert.equal(t.label, "MISSION");
+  a.helpers = 7;
+  t = train(step(w, { width: W, levels: "tab", agents: [a] }, 1), a.address);
+  assert.equal(t.parts.length, MAX_CARS + 1);
+  assert.equal(t.label, "MISSION +3");
+  t = train(step(w, { width: 400, levels: "tab", agents: [a, { ...agent(2, "idle"), half: 0, rank: 1 }] }, 2), a.address);
+  assert.ok(t.parts.length < MAX_CARS + 1);
+  assert.equal(t.label, `MISSION +${a.helpers - (t.parts.length - 1)}`);
+});
+
+test("a rolling train gains helper cars only after wrapping off screen", () => {
+  const w = createWorld();
+  const a = { ...agent(1, "working") };
+  let v = step(w, { width: W, levels: "tab", agents: [a] }, 0);
+  const first = train(v, a.address), now = first.seg.t0 + first.seg.dur / 2;
+  a.helpers = 2;
+  v = step(w, { width: W, levels: "tab", agents: [a] }, now);
+  assert.equal(train(v, a.address).parts.length, 1);
+  const wrapped = play(w, [a], now + 1, 60_000, { stop: (v) => train(v, a.address).id === "t:t1:1" });
+  assert.equal(train(wrapped.v, a.address).id, "t:t1:1");
+  assert.equal(train(wrapped.v, a.address).parts.length, 3);
+  assert.equal(train(wrapped.v, a.address).seg.to, -train(wrapped.v, a.address).len - 8);
+});
+
+test("the next pass enters at the sheet's full speed", () => {
+  const w = createWorld();
+  const a = [agent(1, "working")];
+  const entry = play(w, a, 0, 60_000, { stop: (v) => train(v, "t1").id === "t:t1:1" && train(v, "t1").frame === "roll" });
+  const t = w.trains.get("t1");
+  assert.equal(train(entry.v, "t1").id, "t:t1:1");
+  assert.equal(t.f, 1);
+  assert.equal(t.seg.from, t.st.enter);
+  assert.ok(Math.abs((t.seg.to - t.seg.from) / t.seg.dur * 1000 - SPEED[t.sheet]) < 0.1);
+});
+
+test("train names prefer session, pane, named tab, telling title, then program", () => {
+  const a = { title: "π 🖼️ MISSION: resize", paneName: "CASTRO", tabName: "SUNSET", tabNamed: true, programName: "Claude", programKey: "claude", app: "shell", address: "box/t1" };
+  assert.equal(trainName(a), "MISSION");
+  assert.equal(trainName({ ...a, title: "✳ Fix login" }), "CASTRO");
+  assert.equal(trainName({ ...a, title: "✳ Fix login", paneName: "" }), "SUNSET");
+  assert.equal(trainName({ ...a, title: "✳ Fix login", paneName: "", tabNamed: false }), "Fix login");
+  const unnamed = { ...a, paneName: "", tabNamed: false };
+  for (const title of ["/home/project", "~/project", "C:\\project", "box/t1", "Claude", "claude", "user@box", ""]) {
+    assert.equal(trainName({ ...unnamed, title }), "Claude", title);
+  }
+  assert.equal(trainName({ ...unnamed, title: "[ ! ] Fix login" }), "Fix login");
+  assert.equal(trainName({ ...unnamed, title: "[web] login" }), "[web] login");
+  assert.equal(trainName({ ...unnamed, title: "🔴 login" }), "🔴 login");
+  assert.equal(trainName({ title: "/", app: "shell", tabName: "north" }), "shell");
+  assert.equal(trainName({ title: "/", tabName: "north" }), "north");
+  assert.equal(trainName({}), "");
 });

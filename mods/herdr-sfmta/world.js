@@ -2,7 +2,7 @@
 // with Herdr's agents and returns a view plus `nextWake`, the next time the scene changes by itself.
 // Every train runs left to right only. A working train crosses the strip, waits off screen and comes
 // in again from the left; a train whose stop is behind it goes round the same way without waiting.
-import { slots, stops } from "./layout.js";
+import { slots, stops, room } from "./layout.js";
 import { SPRITES, SCENE } from "./art.gen.js";
 
 export const SPEED = { "bart-classic": 220, "bart-new": 220, "muni-red": 180, "muni-orange": 180, fline: 150, cablecar: 110 }; // art px per second, by train sheet
@@ -11,8 +11,15 @@ export const RAMP = [[0.2, 20], [0.45, 30], [0.7, 40]];  // [fraction of full sp
 export const ENTRY_CLEAR = 0.3;                          // a train comes in only when every rolling train on its line is past this fraction of the strip
 export const HOLD_POLL = 250;                            // ms between checks while a train waits off screen for the line to clear
 export const PARTY = { count: 3, window: 300_000, length: 60_000, cooldown: 1_800_000 };
-export const trainName = (title, tabName) =>
-  /^π(.*?\p{L}.*?)(?::\s|$)/u.exec(title || "")?.[1].replace(/[^\p{L}\p{N} _.-]/gu, "").trim() || tabName || "";
+export const MAX_CARS = 4;
+const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
+export const trainName = (a) => {
+  const session = /^π(.*?\p{L}.*?)(?::\s|$)/u.exec(a.title || "")?.[1].replace(/[^\p{L}\p{N} _.-]/gu, "").trim();
+  const live = clean(a.title);
+  const path = /^[~/]|^[A-Za-z]:\\/.test((a.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
+  const telling = live && live !== a.address && live !== a.programName && !path && !live.includes("@") && live.toLowerCase() !== a.programKey;
+  return session || a.paneName || (a.tabNamed && a.tabName) || (telling && live) || a.programName || a.app || a.tabName || "";
+};
 export const wait = (ms) => (ms < 3_600_000 ? `${Math.floor(ms / 60_000)}m` : `${Math.floor(ms / 3_600_000)}h`);
 // Every move is a linear leg, so this is exactly where the native transition has the train.
 export const posAt = (t, now) => {
@@ -55,9 +62,9 @@ function place(t, x, now) {
 }
 
 // Head for x from wherever the train is now, keeping its current speed.
-function run(t, x, stop, now) {
+function run(t, x, stop, now, f0 = rolling(t, now) ? t.f : 0) {
   const pos = posAt(t, now);
-  t.queue = legs(pos, x, t.v, rolling(t, now) ? t.f : 0, stop);
+  t.queue = legs(pos, x, t.v, f0, stop);
   if (!t.queue.length) return place(t, x, now);
   const leg = t.queue.shift();
   t.seg = { from: pos, to: leg.to, t0: now, dur: leg.dur };
@@ -72,6 +79,25 @@ export function createWorld({ gap = GAP } = {}) {
   return { trains: new Map(), first: true, width: null, dones: [], party: null, partyReadyAt: 0, gap };
 }
 
+const carWidth = (car, k) => SPRITES[`${car.sheets[k % car.sheets.length]}.lit`].w;
+const lengthOf = (sheet, n) => {
+  const car = SCENE.cars?.[sheet];
+  let len = SPRITES[`${sheet}.lit`].w;
+  for (let k = 0; k < n; k++) len += car.gap + carWidth(car, k);
+  return len;
+};
+const partsOf = (t) => {
+  const base = SPRITES[`${t.sheet}.lit`].w, car = SCENE.cars?.[t.sheet];
+  let x = t.len - base;
+  const parts = [{ sheet: t.sheet, x, w: base }];
+  for (let k = 0; k < t.cars; k++) {
+    const w = carWidth(car, k);
+    x -= car.gap + w;
+    parts.push({ sheet: car.sheets[k % car.sheets.length], x, w });
+  }
+  return parts;
+};
+
 export function step(w, input, now) {
   const events = [];
   const S = slots(input.agents);
@@ -80,17 +106,28 @@ export function step(w, input, now) {
     present.add(info.address);
     const slot = S.get(info.address);
     const sheet = SCENE.trains[slot.line][slot.half];
-    const len = SPRITES[`${sheet}.lit`].w;
-    const st = stops(input.width, slot, len, SCENE.center.tower);
+    const base = SPRITES[`${sheet}.lit`].w, car = SCENE.cars?.[sheet];
+    const available = room(input.width, slot, SCENE.center.tower);
+    let fit = 0, size = base;
+    while (car && fit < MAX_CARS && size + car.gap + carWidth(car, fit) <= available) {
+      size += car.gap + carWidth(car, fit);
+      fit++;
+    }
+    const want = Math.min(info.helpers ?? 0, fit);
     let t = w.trains.get(info.address);
     if (!t) {
-      t = { address: info.address, status: info.status, slot, sheet, len, st, v: SPEED[sheet], lap: 0, holdUntil: now, leaving: false };
+      const len = lengthOf(sheet, want), st = stops(input.width, slot, len, SCENE.center.tower);
+      t = { address: info.address, status: info.status, slot, sheet, cars: want, len, st, v: SPEED[sheet], lap: 0, holdUntil: now, leaving: false };
       place(t, w.first ? stopFor(st, info.status) : st.enter, now);
       w.trains.set(info.address, t);
     } else {
-      const moved = t.slot.line !== slot.line || t.slot.half !== slot.half || t.slot.depth !== slot.depth || t.slot.count !== slot.count;
-      Object.assign(t, { slot, sheet, len, st, v: SPEED[sheet], leaving: false });
-      if (moved || input.width !== w.width) place(t, stopFor(st, info.status), now);
+      const moved = t.slot.line !== slot.line || t.slot.half !== slot.half || t.slot.depth !== slot.depth || t.slot.count !== slot.count || input.width !== w.width;
+      const cars = moved || !rolling(t, now) ? want : t.cars;
+      const changed = cars !== t.cars, old = t.st, pos = posAt(t, now);
+      const len = lengthOf(sheet, cars), st = stops(input.width, slot, len, SCENE.center.tower);
+      Object.assign(t, { slot, sheet, cars, len, st, v: SPEED[sheet], leaving: false });
+      if (moved) place(t, stopFor(st, info.status), now);
+      else if (changed) place(t, Math.abs(pos - old.enter) < 0.5 ? st.enter : Math.abs(pos - old.exit) < 0.5 ? st.exit : stopFor(st, info.status), now);
       if (t.status !== info.status && info.status === "done" && !w.first) { w.dones.push(now); events.push("bell"); }
     }
     t.status = info.status;
@@ -123,7 +160,7 @@ export function step(w, input, now) {
     if (Math.abs(pos - st.enter) < 0.5) {
       if (t.leaving) { w.trains.delete(address); continue; }
       if (t.status !== "working") t.holdUntil = Math.min(t.holdUntil, now);
-      if (now >= t.holdUntil && lineClear(w, t, now, input.width)) run(t, goal ?? st.exit, goal !== null, now);
+      if (now >= t.holdUntil && lineClear(w, t, now, input.width)) run(t, goal ?? st.exit, goal !== null, now, 1);
     } else if (goal === null) run(t, st.exit, false, now);
     else if (goal > pos + 0.5) run(t, goal, true, now);
     else if (goal < pos - 0.5) run(t, st.exit, false, now); // the stop is behind: go round
@@ -144,15 +181,28 @@ export function step(w, input, now) {
   const statuses = live.map((t) => t.status);
   const bySince = (a, b) => (a.info.since ?? Infinity) - (b.info.since ?? Infinity);
   const board = { west: [null, null, null], east: [null, null, null] };
-  const signs = [null, null, null];
-  for (const t of live) {
-    const { line, half, depth } = t.slot;
-    if (signs[line] === null && depth === 0 && half === 0) signs[line] = cut(t.info.tabName, 12);
-    if (depth !== 0) continue;
-    const w8 = t.info.since != null ? ` ${wait(now - t.info.since)}` : "";
-    const [text, tone] = { working: ["ON TIME", "ok"], blocked: [`DELAYED${w8}`, "bad"], done: [`ARRIVED${w8}`, "good"] }[t.status] ?? ["IN YARD", "off"];
-    (half ? board.east : board.west)[line] = { address: t.address, name: t.info.name, text, tone };
+  const cells = [[[], []], [[], []], [[], []]];
+  const urgency = { blocked: 0, done: 1, working: 2, idle: 3 };
+  for (const t of live) cells[t.slot.line][t.slot.half].push(t);
+  cells.forEach((pair, line) => pair.forEach((trains, half) => {
+    if (!trains.length) return;
+    trains.sort((a, b) => urgency[a.status] - urgency[b.status]
+      || ((a.status === "blocked" || a.status === "done") && bySince(a, b)) || a.slot.depth - b.slot.depth);
+    const rows = trains.map((t) => {
+      const w8 = t.info.since != null ? ` ${wait(now - t.info.since)}` : "";
+      const [text, tone] = { working: ["ON TIME", "ok"], blocked: [`DELAYED${w8}`, "bad"], done: [`ARRIVED${w8}`, "good"] }[t.status] ?? ["IN YARD", "off"];
+      return { address: t.address, name: t.info.name, text, tone };
+    });
+    (half ? board.east : board.west)[line] = { focus: rows[0].address, rows };
+  }));
+  const names = [null, null, null];
+  const rule = { tab: ["tabIndex", "tabName"], space: ["spaceIndex", "spaceName"], program: [null, "programName"] }[input.levels];
+  if (rule) for (const info of input.agents) {
+    if (info.pinned) continue;
+    const old = names[info.line];
+    if (!old || (rule[0] && info[rule[0]] < old[rule[0]])) names[info.line] = info;
   }
+  const signs = names.map((info) => info ? cut(info[rule[1]], 12) : null);
   const wakes = [...(w.party ? [w.party.until] : [])];
   for (const t of all) {
     if (rolling(t, now)) wakes.push(t.seg.t0 + t.seg.dur);
@@ -165,11 +215,11 @@ export function step(w, input, now) {
       const waits = (t.status === "blocked" || t.status === "done") && since != null;
       return {
         // a new id per lap: the jump back to the left edge is a new element, so it is never animated
-        id: `t:${t.address}:${t.lap}`, address: t.address, info: t.info, line: t.slot.line, sheet: t.sheet, len: t.len,
+        id: `t:${t.address}:${t.lap}`, address: t.address, info: t.info, line: t.slot.line, sheet: t.sheet, len: t.len, parts: partsOf(t),
         frame: roll ? "roll" : t.status === "done" && Math.abs(t.seg.to - t.st.station) < 0.5 ? "open" : ACTIVE.includes(t.status) ? "lit" : "dark",
         seg: t.seg,
         balloon: t.status === "blocked" ? "alert" : t.status === "done" ? "parcel" : null,
-        label: cut(t.info.name, 10) + (waits ? ` ${wait(now - since)}` : ""),
+        label: cut(t.info.name, 10) + ((t.info.helpers ?? 0) > t.cars ? ` +${t.info.helpers - t.cars}` : "") + (waits ? ` ${wait(now - since)}` : ""),
       };
     }),
     // red from the step the agent blocks, wherever its train is; the train stops when it gets there
