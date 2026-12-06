@@ -19,7 +19,7 @@ const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const TONE = { ok: "#ffb000", bad: "#ff4b3e", good: "#4be07a", off: "#6b7280" };
 const BOB_MS = 200; // one rolling frame; the two frames bob the car bodies
 const DIP_MS = 500; // how long a flickering lamp stays dim
-const FLIP_MS = 3000; // one departure-board row per beat
+const FLIP_MS = 3000; // two-row boards flip every 3 s; larger boards show middle rows for 3 s, end rows for 6 s
 // Shows `el` (a lamp's dim overlay) for DIP_MS once every `period`: it is opaque only at the top of the swing.
 // Hidden to start with, so a new overlay doesn't flash before its loop takes over.
 const dip = (el, period) => el.opacity(0).loop("opacity", { from: 8 * (1 - period / DIP_MS), to: 8, period, easing: "linear" });
@@ -174,7 +174,7 @@ export function scene(v, c) {
       if (K === 1) return row(target, cell.rows[0]);
       return target.relative().children(cell.rows.map((r, k) => {
         const layer = row(div().id(`flip:${i}:${j}:${k}`).absolute().size_full().bg("#0d0f14"), r);
-        return k ? layer.opacity(0).loop("opacity", { from: (-S * k) / K, to: S * (1 - k / K), period: 2 * K * FLIP_MS, easing: "linear" }) : layer;
+        return k ? layer.opacity(0).loop("opacity", { from: (-S * k) / K, to: S * (1 - k / K), period: (K === 2 ? K : 2 * K) * FLIP_MS, easing: "linear" }) : layer;
       }));
     })));
   });
