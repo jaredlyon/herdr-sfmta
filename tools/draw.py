@@ -1,6 +1,6 @@
 """Draws every sprite sheet into assets/*.png and writes assets/sprites.json and assets/scene.json. Rerunnable.
 
-    python tools/draw.py && python tools/build.py --preview docs/preview.png
+    python tools/draw.py && python tools/build.py --preview /tmp/preview.png
 
 This file is the source of the art, of the sheet manifest and of the scene placement: edit here, never the
 JSON or PNG files. Our own pixels only: no agency logos or wordmarks, nothing traced from photos.
@@ -178,11 +178,12 @@ STATES = ("dark", "lit", "open")                                     # standing 
 # `lift` raises a car body (not its wheels or underframe) by that many px: the two rolling frames bob the body.
 # `spin` moves the wheel highlight to the opposite corner so the wheels look like they turn.
 
-def emu(body, stripe, state, nose, bellows=False, panto=False, lift=(0, 0), spin=False):
-    """Two-car set: BART (slope = classic slant cab, mask = new black cab) and Muni LRV (flat, bellows, pantograph)."""
+def emu(body, stripe, state, nose, bellows=False, panto=False, lift=(0, 0), spin=False, mid=False):
+    """Two-car set: BART (slope = classic slant cab, mask = new black cab) and Muni LRV (flat, bellows, pantograph).
+    `mid` draws the rear car alone with the coupling on its right: the extra car a helper adds to the train."""
     L, (B, BH, BL), T = OFF if state == "dark" else LIT, body, 4
     c = Cv(112, 27)
-    for i, (x0, front) in enumerate(((2, False), (57, True))):
+    for i, (x0, front) in enumerate(((2, False),) if mid else ((2, False), (57, True))):
         x1, Tc = x0 + 51, T - lift[i]
         R = lambda x, y, w, h, col, only=None: c.rect(x, y + Tc, w, h, col, only)
         tip = {"slope": [(x1 - 13, 4), (x1 - 2, 11), (x1, 14)], "mask": [(x1 - 5, 4), (x1 - 1, 8), (x1, 12)],
@@ -236,7 +237,10 @@ def emu(body, stripe, state, nose, bellows=False, panto=False, lift=(0, 0), spin
     else:
         c.rect(53, 13 + T, 4, 1, "#3a4258")
     c.outline()                                                        # also darkens the gap under a lifted body
-    if panto:                                                          # drawn after the outline: thin wire, not a blob
+    if mid:                                                            # the coupling butts against the next car's own outline
+        for y in range(c.h):
+            c.p[y][57] = None
+    if panto and not mid:                                              # drawn after the outline: thin wire, not a blob
         c.line(68, 4 - lift[1], 73, 1, "#8e96aa")                      # the head stays on the wire; the arms flex
         c.line(78, 4 - lift[1], 73, 1, "#8e96aa")
         c.rect(69, 0, 9, 1, "#c3cad6")
@@ -271,19 +275,56 @@ def cablecar(state, lift=0, spin=False):
     return c.outline()
 
 
-def pcc(state, lift=0, spin=False):
-    """F-line PCC streamliner: green and cream, red belt rail, cream wing at the nose, trolley pole."""
+def trailer(state, lift=0, spin=False):
+    """Cable-car trailer: the small enclosed four-wheel passenger car a grip car ('dummy') towed, 1873 to 1929."""
+    L = OFF if state == "dark" else LIT
+    c = Cv(44, 24)
+    R = lambda x, y, w, h, col: c.rect(x, y + 1 - lift, w, h, col)
+    R(9, 1, 22, 2, "#d9c79c"); R(11, 1, 18, 1, "#f3e3c0")             # clerestory
+    R(2, 3, 36, 3, "#7a5a33"); R(2, 3, 36, 1, "#a07a48")              # roof
+    R(4, 6, 32, 6, "#f3e3c0"); R(4, 6, 32, 1, "#fff6dc")              # cream upper band
+    R(4, 12, 32, 5, "#9c2b2e"); R(4, 12, 32, 1, "#c2413f"); R(4, 16, 32, 1, "#6f1d22")
+    for wx in (11, 16, 21, 26):
+        R(wx, 7, 4, 4, L["win"]); R(wx, 7, 4, 1, L["hi"]); R(wx - 1, 7, 1, 4, "#d9c79c")
+    R(30, 7, 1, 4, "#d9c79c")
+    for dx in (5, 31):                                                 # a door on each end platform; the rear one opens
+        if state == "open" and dx == 5:
+            R(dx, 7, 4, 10, DOOR); R(dx, 7, 4, 1, DOOR_HI)
+        else:
+            R(dx, 7, 4, 10, "#8a2529"); R(dx + 1, 8, 2, 3, L["win"])
+    R(3, 13, 34, 1, "#f2c14e")                                         # gold pinstripe
+    c.rect(2, 18, 36, 1, "#3a4258"); c.rect(1, 19, 2, 1, "#3a4258")
+    c.rect(38, 19, 5, 1, "#3a4258")                                    # drawbar to the car in front
+    for bx in (11, 29):
+        c.ell(bx, 20.8, 2.1, 2.1, "#59627c"); c.px(*((bx, 21) if spin else (bx - 1, 20)), "#aab3c7")
+    return c.outline()
+
+
+# F-line paint schemes: lower body, its shade, upper body, door, belt rail, nose wing (None = no wing), roof, roof
+# highlight, roof vent. The lead is Muni's green and cream; the rest follow it when an agent has helpers. No lettering.
+PCC = {
+    "fline":        ("#2f8f5b", "#1f6a41", "#f6ecd0", "#d9cba6", "#d9423a", "#f6ecd0", "#9fb3a6", "#c6d4c9", "#7d9186"),
+    "fline-blue":   ("#1d4f9c", "#143a78", "#ffd95a", "#e0b940", "#ffd95a", None, "#f0d060", "#fbe89a", "#c9a93e"),      # Muni blue and gold (1010)
+    "fline-orange": ("#f28c28", "#c96a1c", "#fbf0c8", "#e0d3a8", "#7a2a2e", None, "#d8dbe0", "#f1f3f6", "#aab0ba"),      # Boston Elevated (1059)
+    "fline-yellow": ("#ffd23f", "#e0ae2c", "#ffdc5c", "#e6bd36", "#2f6b3f", None, "#c9cdd3", "#e6e9ee", "#9aa0aa"),      # Cincinnati (1057)
+    "fline-red":    ("#d8362b", "#a82620", "#e04a3a", "#b8302a", "#f28c28", "#f28c28", "#c9cdd3", "#e6e9ee", "#9aa0aa"), # Pacific Electric (1061)
+}
+
+
+def pcc(state, lift=0, spin=False, pal=PCC["fline"]):
+    """F-line PCC streamliner: Muni green and cream by default (red belt rail, cream wing at the nose), trolley pole."""
     L = OFF if state == "dark" else LIT
     c = Cv(86, 26)                                                    # the body; wheels are added below
-    G, GD, U, UD = "#2f8f5b", "#1f6a41", "#f6ecd0", "#d9cba6"
+    G, GD, U, UD, BELT, WING, ROOF, ROOF_HI, VENT = pal
     c.ell(11.5, 13, 9, 7.5, U); c.ell(74.5, 13, 9.5, 7.5, U); c.rect(11, 6, 64, 14, U)
-    c.ell(16, 6.5, 10, 3.2, "#9fb3a6"); c.ell(70, 6.5, 10, 3.2, "#9fb3a6"); c.rect(16, 3, 54, 4, "#9fb3a6"); c.rect(18, 3, 50, 1, "#c6d4c9")
+    c.ell(16, 6.5, 10, 3.2, ROOF); c.ell(70, 6.5, 10, 3.2, ROOF); c.rect(16, 3, 54, 4, ROOF); c.rect(18, 3, 50, 1, ROOF_HI)
     for y in range(13, 21):
         for x in range(86):
             if c.get(x, y) == U:
                 c.px(x, y, G if y < 18 else GD)
-    c.rect(4, 12, 78, 1, "#d9423a")
-    c.poly([(60, 13), (84, 13), (84, 15), (74, 18), (66, 15)], U)
+    c.rect(4, 12, 78, 1, BELT)
+    if WING:
+        c.poly([(60, 13), (84, 13), (84, 15), (74, 18), (66, 15)], WING)
     c.rect(9, 7, 60, 5, "#22304a")
     for wx in list(range(10, 34, 6)) + list(range(44, 62, 6)):
         c.rect(wx, 8, 5, 4, L["win"]); c.rect(wx, 8, 5, 1, L["hi"])
@@ -298,7 +339,7 @@ def pcc(state, lift=0, spin=False):
     c.ell(83, 15.5, 1.5, 1.5, L["head"])
     c.rect(80, 19, 5, 1, "#c8d0de"); c.rect(1, 19, 4, 1, "#c8d0de")
     c.line(34, 3, 8, 0, "#4a5268"); c.rect(6, 0, 3, 1, "#8e96aa"); c.rect(33, 2, 3, 1, "#4a5268")
-    c.rect(44, 1, 8, 2, "#7d9186")
+    c.rect(44, 1, 8, 2, VENT)
     car = Cv(86, 27)
     car.blit(c, 0, 1 - lift)
     car.rect(8, 21, 68, 1, "#2a3040")
@@ -308,7 +349,7 @@ def pcc(state, lift=0, spin=False):
 
 
 def trains():
-    bart = lambda body, stripe, nose, **kw: lambda s, lift=(0, 0), spin=False: emu(body, stripe, s, nose, lift=lift, spin=spin, **kw)
+    bart = lambda body, stripe, nose, **kw: lambda s, lift=(0, 0), spin=False, **m: emu(body, stripe, s, nose, lift=lift, spin=spin, **kw, **m)
     fleet = {                                                          # name: (generator, cars)
         "bart-classic": (bart(("#cdd3dd", "#eef1f6", "#a9b2c2"), ("#2f7de1", "#1f5fbf"), "slope"), 2),
         "bart-new": (bart(("#f4f6fa", "#ffffff", "#cfd6e2"), ("#2f7de1", "#35c2a0"), "mask"), 2),
@@ -316,11 +357,17 @@ def trains():
         "fline": (pcc, 1),
         "muni-red": (bart(("#c9ced8", "#e6e9ef", "#a2aaba"), ("#e2463f", "#b8332e"), "flat", bellows=True, panto=True), 2),
         "muni-orange": (bart(("#c9ced8", "#e6e9ef", "#a2aaba"), ("#f08a2e", "#c96a1c"), "flat", bellows=True, panto=True), 2),
+        "cable-trailer": (trailer, 1),
     }
+    for name in PCC:
+        fleet[name] = (lambda s, lift=0, spin=False, pal=PCC[name]: pcc(s, lift, spin, pal), 1)
+    five = lambda fn, a, b, **m: [(s, fn(s, **m)) for s in STATES] + [("roll-a", fn("lit", a, False, **m)), ("roll-b", fn("lit", b, True, **m))]
     for name, (fn, cars) in fleet.items():                             # the cars of a two-car set bob out of step
         a, b = ((1, 0), (0, 1)) if cars == 2 else (1, 0)
-        save(name, [(s, fn(s)) for s in STATES] + [("roll-a", fn("lit", a, False)), ("roll-b", fn("lit", b, True))],
-             phased=True, trim=True)
+        phased = not name.startswith("muni")                           # the subway's lighting never changes, so its trains keep daytime colours
+        save(name, five(fn, a, b), phased=phased, trim=True)
+        if cars == 2:                                                  # the extra car: bobs out of step with the car in front of it
+            save(f"{name}-car", five(fn, (0,), (1,), mid=True), phased=phased, trim=True)
 
 
 # ---------------------------------------------------------------- effects and characters
@@ -583,8 +630,8 @@ def skyline():
     save_dim("skyline-tile", c, 41)
     BASE["skyline-tile"] = H
 
-    # 945 Market Street (the IKEA building, Neptune's office): a low wide block with a glass front in a blue
-    # frame, drawn between two taller neighbours so it is never the tallest on its stretch of skyline.
+    # 945 Market Street: a low wide block with a glass front in a blue frame, drawn between two taller neighbours
+    # so it is never the tallest on its stretch of skyline.
     r, c, H = random.Random(45), Cv(44, 30), 30
     for x0, w, h, wall in ((0, 10, 30, "#6f84a8"), (34, 10, 27, "#8ea1c0")):
         c.rect(x0, H - h, w, h, wall); c.rect(x0, H - h, 1, h, tone(wall, 1.12)); c.rect(x0 + w - 1, H - h, 1, h, tone(wall, .85))
@@ -1325,6 +1372,15 @@ def scene():
         "h": 125,
         "lines": [{"railY": y} for y in RAIL],
         "trains": [["bart-classic", "bart-new"], ["cablecar", "fline"], ["muni-red", "muni-orange"]],
+        # extra cars behind a lead, one per helper: car k is sheets[k % len(sheets)], `gap` art px behind the vehicle in front
+        "cars": {
+            "bart-classic": {"sheets": ["bart-classic-car"], "gap": 0},
+            "bart-new": {"sheets": ["bart-new-car"], "gap": 0},
+            "cablecar": {"sheets": ["cable-trailer"], "gap": 0},
+            "fline": {"sheets": ["fline-blue", "fline-orange", "fline-yellow", "fline-red"], "gap": 3},
+            "muni-red": {"sheets": ["muni-red-car"], "gap": 0},
+            "muni-orange": {"sheets": ["muni-orange-car"], "gap": 0},
+        },
         "center": {
             "tower": 8,
             "clock": {"x": -6, "y": 8},

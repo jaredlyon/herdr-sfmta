@@ -1,96 +1,157 @@
 # herdr-sfmta
 
-A San Francisco railway for the strip at the top of herdr-app. Every agent in the first three tabs is a train:
-tab 1 runs the elevated line, tab 2 the street, tab 3 the subway; an agent in a left pane runs on the west half, one in
-a right pane on the east half. When an agent exits (its pane drops back to a shell) its train leaves by the right edge.
-Later tabs get no trains. Trains run left to right only, and where a train is shows its state:
-dark in the yard is idle, crossing the strip is working (it leaves by the right edge and comes back in from the left
-10 to 20 seconds later), stopped at a red signal is blocked, doors open at the Ferry Building is done.
+A Herdr layout: a San Francisco railway above your terminals where every coding agent is a train.
 
-Click a train (or its row on a departure board) to focus that agent's pane; click Coconut, the stationmaster, to
-focus whoever has waited longest. She sleeps unless an agent is done (she sits up) or blocked (she raises her flag).
-Hover a train for its status, task and branch. A cable-car bell rings when an agent finishes. The sky follows the
-real time of day in San Francisco and the weather is the latest report from SFO. From dusk to dawn the lights come
-on: windows, the Bay Lights, warning beacons, and a different light piece on Salesforce Tower's crown every night.
+![The railway](docs/img/demo.gif)
 
 ## Install
 
-```bash
-python tools/build.py && npm test
-H=~/.config/herdr-app
-mkdir -p $H/mods/herdr-sfmta && rm -rf $H/mods/herdr-sfmta/art
-cp mods/herdr-sfmta/*.js mods/herdr-sfmta/mod.json mods/herdr-sfmta/bell.mp3 $H/mods/herdr-sfmta/
-[ -e $H/mods/herdr-sfmta/config.json ] || cp mods/herdr-sfmta/config.json $H/mods/herdr-sfmta/
-cp -r mods/herdr-sfmta/art $H/mods/herdr-sfmta/
-cp layouts/herdr-sfmta.json $H/layouts/
-herdr-app check $H/mods/herdr-sfmta
-herdr-app do layout.switch --name herdr-sfmta
+Give your coding agent this prompt:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/jaredlyon/herdr-sfmta
 ```
 
-The layout's `sfmta` block takes props: `{}` shows your agents, `{"demo": true}` plays a two-minute scripted demo,
-and `{"demo": "still"}` shows an all-idle scene.
+Needs herdr-app 0.1.19 or newer (it uses layout options).
 
-## Config (`mods/herdr-sfmta/config.json`)
+It makes one kind of request: `GET https://api.weather.gov/stations/KSFO/observations?limit=12` when it starts and every 10 minutes, for San Francisco's weather. Turn it off with Live weather in Settings > Look. It runs no programs and reads no files outside its own folder.
 
-| Key | Default | Meaning |
+## Reading the railway
+
+| Status | Picture | What you see |
 |---|---|---|
-| `deviceScale` | `1.5` | device pixels per logical pixel on this machine's display (1.5 on the tower, 2 on a Retina Mac) |
-| `sounds` | `true` | ring the bell when an agent finishes |
-| `weather` | `true` | fetch real weather; `false` draws clear skies |
+| Working | ![Working](docs/img/status-working.png) | A lit train crosses left to right, leaves by the right edge and comes back in from the left 10 to 20 seconds later. |
+| Idle | ![Idle](docs/img/status-idle.png) | A dark train waits in the yard. |
+| Blocked | ![Blocked](docs/img/status-blocked.png) | The signal turns red at once, an alert balloon appears, and the train stops at the signal. |
+| Done | ![Done](docs/img/status-done.png) | Doors open at the Ferry Building, a parcel balloon appears, and the cable-car bell rings. |
 
-This mod calls api.weather.gov every 10 minutes (San Francisco weather); set `weather` to false to turn that off.
+Trains always face and move right. When an agent exits and its pane returns to a shell, its train leaves by the right edge.
 
-## Art pipeline
+## Where trains go
 
-Needs Python with Pillow (and numpy plus ffmpeg for the bell).
+Choose **Train levels** in Settings > Look:
 
-```bash
-python tools/draw.py                              # draws assets/*.png, writes assets/sprites.json and assets/scene.json
-python tools/build.py --preview docs/preview.png  # writes mods/herdr-sfmta/art/*.svg and art.gen.js, plus a preview
-python tools/bell.py                              # synthesizes mods/herdr-sfmta/bell.mp3
+- **Spread out** (default): fill the railway in the order agents are first seen. Train 1 is elevated-west, 2 elevated-east, 3 street-west, 4 street-east, 5 subway-west, 6 subway-east, then 7 elevated-west in a second block. The pattern repeats without a train limit. A train keeps its place when another exits; a new agent fills the lowest free place.
+- **By tab**: tab 1 is elevated, tab 2 street, tab 3 subway, tab 4 elevated again, and so on. Within a tab, the first and third terminal panes go west, the second and fourth east. A lone pane goes west. This uses pane order, not measured screen position.
+- **By space**: the first space is elevated, the second street, the third subway, and the pattern repeats. Trains fill alternating sides on their space's level and keep their places when a neighbour exits.
+- **By program**: agent program keys are sorted alphabetically; the first gets elevated, the second street, the third subway, then the pattern repeats. Within each level, trains take alternating sides and keep their places while that program remains assigned to the same level.
+
+**Trains for** defaults to **Every space**. Choose **Shown space only** to show just the active space. Plain shells do not get trains. When many trains share a half, they share its track and may overlap.
+
+![A busy railway](docs/img/busy.png)
+
+## For the agent installing this
+
+Fit the settings to the person's setup rather than rearranging their terminals:
+
+| Their setup | Settings |
+|---|---|
+| One agent per tab, or anything mixed | Leave the defaults: `levels: "spread"`, `scope: "all"`. |
+| A few tabs, each split in two | `levels: "tab"`, `scope: "shown"`. |
+| One space per project | `levels: "space"`. |
+| Several agent programs they want told apart | `levels: "program"`. |
+| A specific train belongs on a specific track | Add a pin. |
+
+Use Settings > Look, or merge the relevant keys into `~/.config/herdr-app/settings.json`, preserving other settings:
+
+```json
+{ "layouts": { "herdr-sfmta": { "levels": "tab", "scope": "shown" } } }
 ```
 
-- `tools/draw.py` is the source of the art, the sheet manifest and the scene placement. Edit it, not the JSON or PNG
-  files: rerunning it overwrites them.
-- Commit the generated files (`assets/`, `mods/herdr-sfmta/art/`, `art.gen.js`). Never hand-edit them.
-- Preview options: `--phase day|golden|dusk|night|dawn`, `--season lunar|pride|fleetweek|halloween|winter|newyear`,
-  `--party`, `--cloud`, `--fog`, `--low`, `--rain` (each 0 to 1), `--coconut nap|sit|flag`, `--width` (strip width in
-  art pixels).
+Pins live in the installed `mods/herdr-sfmta/config.json`, which ships as `{ "pins": [] }`. For example:
 
-`docs/preview.png`, `preview-dusk.png`, `preview-night.png` and `preview-fog.png` show the scene with sample trains.
-The tags, signs and departure-board text in them are stand-ins for what the mod draws.
+```json
+{
+  "pins": [
+    { "space": "writing", "level": "street" },
+    { "tab": "reviews", "level": "elevated", "side": "east" },
+    { "tab": 2, "level": "street", "side": "west" },
+    { "program": "codex", "level": "subway" },
+    { "name": "MISSION", "level": "elevated", "side": "west" }
+  ]
+}
+```
 
-## Sheets (`assets/sprites.json`)
+`level` is required: `elevated`, `street` or `subway`. `side` is optional: `west` or `east`; without it the train gets a free place on that level. Each pin needs at least one matcher: `space` name, `tab` name or positive tab number, `program` key or display name, or full train `name` before shortening. All matchers on a pin must match; strings are trimmed and case-insensitive. The first matching pin wins, overriding Train levels. Invalid pins are ignored with a count in the log; invalid JSON is logged. Switch away from this layout and back after editing the pins file.
 
-A sheet is a PNG with its frames side by side, one art pixel per pixel. A sheet with `frames` gives sprites named
-`<sheet>.<frame>`; without, one sprite named `<sheet>`.
+## Helpers ride along
 
-- `phased`: built once per sky phase. A color in `swap` is replaced for that phase, a color in `glow` is left alone,
-  every other color is darkened and tinted by the phase's `mul`, `tint` and `k`.
-- `flip`: a mirrored copy is built too.
-- File names: `<sprite>[.flip][.<phase>].svg`.
+Each live helper terminal adds a car to its parent agent's train: at most four extra cars, and only as many as fit in its block. Helpers that do not fit appear as `+N` on the name tag. Cars attach or detach while the train is standing or off screen, never mid-run.
 
-## Scene (`assets/scene.json`)
+BART and Muni gain cars. The cable car pulls passenger trailers, as the 1873 dummy-and-trailer trains did. The F-line streetcar is followed by streetcars in other cities' colours: blue and gold, orange, yellow and red.
 
-Coordinates are art pixels in a scene 125 tall. `lines[i].railY` is the first row below a train's wheels.
-`center` positions are offsets from the strip's middle column. Each entry in `items` has:
+A helper with its own agent pane is its own train, not an extra car on its parent. Sub-agents running inside an agent program that are not Herdr terminals add no cars.
 
-| Field | Meaning |
-|---|---|
-| `sprite` | sprite name; or `frames`, two sprites shown in turn for `frameMs` each. With two numbers in `frameMs`, each frame comes and goes at its own pace instead |
-| `anchor` | `left` (x from the left edge), `right` (x inset from the right edge), `center` (x offset from the middle), `tile` (repeated across the strip) |
-| `x`, `y` | position |
-| `stage` | `far` (on the horizon, behind the fog bank), `back` (behind the trains), `platform` (the platform edges, in front of the trains' wheels), `fore` (in front of the trains) |
-| `flip` | use the mirrored copy |
-| `minW` | hidden when the strip is narrower than this |
-| `show` | `party`, `rain`, `lit` (dusk, night and dawn), `season:<name>`, or `cloud:<n>` (shown when cloud cover in sixths is at least n) |
-| `animate` | `lit`: a `frames` item stands still on its first frame by day |
-| `pulse` | fade down and up every this many ms (warning beacons) |
-| `dip` | show for half a second every this many ms (the dim overlay of a flickering lamp) |
-| `line` | the line a platform edge belongs to |
+![Helper cars](docs/img/helpers.png)
 
-`sky.horizon` is the row where the sky ends and the bay begins; it lies behind the viaduct, so sky, bridges, hills and
-weather read as one view across the elevated and street levels. `sky.fogFrontY` and `sky.splash` are the rows of the
-front fog wisps and of the rain splashes; `center.zzz` is where Coconut's sleep letters go. `crown` is where
-`crown.js` draws Salesforce Tower's lights. A `<sheet>-dim` sheet holds the two overlays that switch some of a
-sheet's lights off.
+## Boards, clicks and Coconut
+
+Each departure-board row represents one level and side. When it holds several trains it flips through them about every three seconds. Click a train to go to that agent, including one in another space. Click a board row to go to its most urgent train: blocked longest first, then done longest, working, idle. Hover a train for its status, task and branch.
+
+Coconut, the grey Maine Coon stationmaster in the red cap, sleeps, sits up when someone is done, and raises her flag when someone is blocked. Click her to go to the agent blocked longest, or, if none is blocked, the one done longest.
+
+Train names use the first available name: omp session name, pane name, explicitly named tab, meaningful terminal title with status marks removed, program name, app name, then tab name. A path, terminal address or bare program title is not a meaningful task title. Tags shorten names to 10 characters; helper counts and wait times follow the name.
+
+## Settings
+
+All five options are in Settings > Look:
+
+| Option | Default | Choices / effect |
+|---|---|---|
+| Train levels (`levels`) | Spread out (`spread`) | `spread`, `tab`, `space`, `program`; see Where trains go. |
+| Trains for (`scope`) | Every space (`all`) | `all` or Shown space only (`shown`). |
+| Display scaling (`display_scale`) | Auto (`auto`) | Auto assumes 200% on macOS and 100% elsewhere. Choose `100`, `125`, `150`, `175` or `200` if pixels look uneven. |
+| Cable-car bell (`bell`) | On (`true`) | Ring when an agent finishes. |
+| Live weather (`weather`) | On (`true`) | Fetch San Francisco's weather every 10 minutes. Off gives clear skies. |
+
+The layout's `sfmta` block takes props: `{}` for your agents, `{"demo": true}` for a 120-second scripted demo, `{"demo": "still"}` for six idle trains by day, or `{"demo": "busy"}` for twelve trains by day. Demos do not fetch weather or ring the bell. Pins are the separate `mods/herdr-sfmta/config.json` file described above.
+
+The bell rings as well as Herdr's own done sound. To use it as Herdr's done sound instead, merge `"sounds": { "done": "mods/herdr-sfmta/bell.mp3" }` into `settings.json` and switch **Cable-car bell** off.
+
+## Sky, weather and seasons
+
+The clock, sky, moon, seasons and weather are always San Francisco's, wherever you are. The sky passes through dawn, day, golden hour, dusk and night. From dusk to dawn, windows glow, stars twinkle, bridge lights and beacons shine, and lamps flicker. Salesforce Tower's crown runs a nightly light piece, with holiday colours for Lunar New Year, Valentine's Day, Holi, Pride, July 4, Halloween, Día de los Muertos, Diwali, Christmas and New Year's Eve.
+
+![Day](docs/img/sky-day.png)
+![Dusk](docs/img/sky-dusk.png)
+![Night](docs/img/sky-night.png)
+
+Weather includes cloud, low cloud, fog, haze, smoke, drizzle, rain and thunder. Snow, sleet and hail draw as rain. A reading older than three hours gives clear skies. The subway stays dry and keeps its lighting and train colours at every hour.
+
+![Fog](docs/img/weather-fog.png)
+![Rain](docs/img/weather-rain.png)
+
+| Season | San Francisco dates | Picture |
+|---|---|---|
+| Lunar New Year | New Year's Day through 14 days later, inclusive. Listed New Year's Days: 2026 Feb 17; 2027 Feb 6; 2028 Jan 26; 2029 Feb 13; 2030 Feb 3; 2031 Jan 23; 2032 Feb 11; 2033 Jan 31; 2034 Feb 19; 2035 Feb 8. | ![Lunar New Year](docs/img/season-lunar.png) |
+| Pride | All of June. | ![Pride](docs/img/season-pride.png) |
+| Fleet Week | October 5–13. | ![Fleet Week](docs/img/season-fleetweek.png) |
+| Halloween | October 20–31. | ![Halloween](docs/img/season-halloween.png) |
+| Winter | December 1–30. | ![Winter](docs/img/season-winter.png) |
+| New Year | December 31–January 2. | ![New Year](docs/img/season-newyear.png) |
+
+When three agents finish within five minutes, fireworks run for 60 seconds, at most once per 30 minutes.
+
+## What it sends over the network
+
+It makes one kind of request: `GET https://api.weather.gov/stations/KSFO/observations?limit=12` when it starts and every 10 minutes, for San Francisco's weather. Turn it off with Live weather in Settings > Look. It runs no programs and reads no files outside its own folder.
+
+## Limits
+
+- Bridges and sea lions hide below 900 art pixels of strip width; the hills hide below 1100.
+- Many trains on one half may overlap; no agent in scope is deliberately omitted.
+- Moving holiday dates for the crown are listed through 2030; Lunar New Year scenery dates through 2035.
+- This layout replaces the whole window: sidebar, tabs, railway strip, panes and status bar, not just the strip.
+- No key binding is shipped. To hide and show the strip, merge `"layout:herdr-sfmta": { "ctrl-shift-i": "layout.toggle:sfmta" }` into `keys.json`, keeping any existing bindings you want.
+
+## Credits and licence
+
+By Jared Lyon, 2026. Coconut is the stationmaster and the inspiration for the cat.
+
+A fan project. It is not affiliated with or endorsed by SFMTA, BART, or any company or building shown, and it uses no logos or wordmarks.
+
+Code: MIT (`LICENSE`). Art in `assets/`, `mods/herdr-sfmta/art/`, `docs/img/`, `preview.png`, `layouts/herdr-sfmta.png` and the bell `mods/herdr-sfmta/bell.mp3`: CC BY 4.0 (`LICENSE-ART`).
+
+History and fleet references: the Cable Car Museum's [dummy-and-trailer cars](https://cablecarmuseum.org/the-cars.html), and Market Street Railway's [F-line FAQ](https://www.streetcar.org/wheels-motion/faq/) and [streetcar roster](https://www.streetcar.org/streetcarroster/). The F-line fleet includes 32 PCC cars in 29 paint schemes.
+
+For builders: [recipe](RECIPE.md) · [development and manual installation](docs/DEVELOPMENT.md).

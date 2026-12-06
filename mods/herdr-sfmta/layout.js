@@ -1,25 +1,25 @@
-// Where each train lives: its line, which half of the strip, and its stops. Pure.
-// Lines are tabs in order (or `line` when given: tab 1 elevated, 2 street, 3 subway); a tab's even panes
-// (left first) own the west half, odd panes the east half, so a train keeps its half when its neighbour changes.
+// Where each train lives: its line, half of the strip, and stops. Pure.
+// Within each line and half, ranks run out from the station; input order breaks ties.
 // Every train faces and runs left to right, so each half reads yard/station, signal, station/yard from the left.
 
 export const YARD_INSET = 4, STATION_GAP = 20, SIGNAL_AT = 0.55, OFFSCREEN = 8;
 
-// agents: [{ address, tab, line?, seat? }] in display order; line = 0..2; seat = the pane's index among its tab's
-// terminal panes (default: the agent's index in its tab) -> Map(address -> { line, half, depth, count })
-export function slots(agents) {
-  const rank = new Map(), seen = new Map();
+// placed: [{ address, line, half, rank }] -> Map(address -> { line, half, depth, count })
+export function slots(placed) {
   const halves = [[[], []], [[], []], [[], []]];
-  for (const a of agents) {
-    if (!rank.has(a.tab)) rank.set(a.tab, rank.size);
-    const k = seen.get(a.tab) ?? 0;
-    seen.set(a.tab, k + 1);
-    halves[Math.min(a.line ?? rank.get(a.tab), 2)][(a.seat ?? k) % 2].push(a.address); // a 4th agent tab shares the subway
-  }
+  for (const a of placed) halves[a.line][a.half].push(a);
   const out = new Map();
-  halves.forEach((pair, line) => pair.forEach((list, half) =>
-    list.forEach((address, depth) => out.set(address, { line, half, depth, count: list.length }))));
+  halves.forEach((pair, line) => pair.forEach((list, half) => {
+    list.sort((a, b) => a.rank - b.rank);
+    list.forEach((a, depth) => out.set(a.address, { line, half, depth, count: list.length }));
+  }));
   return out;
+}
+
+// Art px available to a train without leaving its block.
+export function room(W, slot, tower) {
+  return Math.floor(W / 2) / slot.count
+    - (slot.depth === 0 ? tower + STATION_GAP : YARD_INSET) - YARD_INSET;
 }
 
 // Train-left x for each stop of a train `len` wide in `slot`, on a strip `W` wide; `tower` = SCENE.center.tower.

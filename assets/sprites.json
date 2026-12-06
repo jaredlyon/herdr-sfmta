@@ -89,9 +89,35 @@
       ],
       "phased": true
     },
+    "bart-classic-car": {
+      "file": "bart-classic-car.png",
+      "w": 56,
+      "h": 23,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ],
+      "phased": true
+    },
     "bart-new": {
       "file": "bart-new.png",
       "w": 108,
+      "h": 23,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ],
+      "phased": true
+    },
+    "bart-new-car": {
+      "file": "bart-new-car.png",
+      "w": 56,
       "h": 23,
       "frames": [
         "dark",
@@ -138,13 +164,100 @@
         "open",
         "roll-a",
         "roll-b"
-      ],
-      "phased": true
+      ]
+    },
+    "muni-red-car": {
+      "file": "muni-red-car.png",
+      "w": 56,
+      "h": 23,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ]
     },
     "muni-orange": {
       "file": "muni-orange.png",
       "w": 108,
       "h": 27,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ]
+    },
+    "muni-orange-car": {
+      "file": "muni-orange-car.png",
+      "w": 56,
+      "h": 23,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ]
+    },
+    "cable-trailer": {
+      "file": "cable-trailer.png",
+      "w": 44,
+      "h": 24,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ],
+      "phased": true
+    },
+    "fline-blue": {
+      "file": "fline-blue.png",
+      "w": 86,
+      "h": 26,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ],
+      "phased": true
+    },
+    "fline-orange": {
+      "file": "fline-orange.png",
+      "w": 86,
+      "h": 26,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ],
+      "phased": true
+    },
+    "fline-yellow": {
+      "file": "fline-yellow.png",
+      "w": 86,
+      "h": 26,
+      "frames": [
+        "dark",
+        "lit",
+        "open",
+        "roll-a",
+        "roll-b"
+      ],
+      "phased": true
+    },
+    "fline-red": {
+      "file": "fline-red.png",
+      "w": 86,
+      "h": 26,
       "frames": [
         "dark",
         "lit",

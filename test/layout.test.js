@@ -1,32 +1,35 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { slots, stops } from "../mods/herdr-sfmta/layout.js";
+import { slots, stops, room } from "../mods/herdr-sfmta/layout.js";
 
-const six = [["a", "x"], ["b", "x"], ["c", "y"], ["d", "y"], ["e", "z"], ["f", "z"]].map(([address, tab]) => ({ address, tab }));
+const six = Array.from({ length: 6 }, (_, i) => ({
+  address: `t${i + 1}`, line: Math.floor(i / 2), half: i % 2, rank: 0,
+}));
 
-test("six agents on three tabs fill both halves of each line", () => {
+test("six placed trains fill both halves of each line", () => {
   const s = slots(six);
   assert.deepEqual([...s.values()].map((v) => [v.line, v.half, v.depth, v.count]),
     [[0, 0, 0, 1], [0, 1, 0, 1], [1, 0, 0, 1], [1, 1, 0, 1], [2, 0, 0, 1], [2, 1, 0, 1]]);
 });
 
-test("an explicit line keeps a tab on its own line when earlier tabs are absent", () => {
-  const s = slots([{ address: "e", tab: "z", line: 2, seat: 0 }, { address: "f", tab: "z", line: 2, seat: 1 }]);
-  assert.deepEqual(s.get("e"), { line: 2, half: 0, depth: 0, count: 1 });
-  assert.deepEqual(s.get("f"), { line: 2, half: 1, depth: 0, count: 1 });
+test("rank orders blocks outward from the station, preserving input order on ties", () => {
+  const s = slots([
+    { address: "a", line: 0, half: 0, rank: 1 },
+    { address: "b", line: 0, half: 0, rank: 0 },
+  ]);
+  assert.deepEqual(s.get("b"), { line: 0, half: 0, depth: 0, count: 2 });
+  assert.deepEqual(s.get("a"), { line: 0, half: 0, depth: 1, count: 2 });
+  const tied = slots(six.slice(0, 2).map((a) => ({ ...a, half: 0 })));
+  assert.equal(tied.get("t1").depth, 0);
+  assert.equal(tied.get("t2").depth, 1);
 });
 
-test("a right-pane agent keeps the east half when the left pane has no agent", () => {
-  const s = slots([{ address: "b", tab: "x", seat: 1 }, { address: "c", tab: "y", seat: 0 }, { address: "d", tab: "y", seat: 1 }]);
-  assert.deepEqual(s.get("b"), { line: 0, half: 1, depth: 0, count: 1 });
-  assert.deepEqual(s.get("c"), { line: 1, half: 0, depth: 0, count: 1 });
+test("room reserves the station gap and yard inset in the inner block", () => {
+  assert.equal(room(1146, { half: 0, depth: 0, count: 1 }, 8), 573 - 28 - 4);
 });
 
-test("a third agent on a tab gets a second west block; a fourth tab shares the subway", () => {
-  const s = slots([...six, { address: "g", tab: "x" }, { address: "h", tab: "w" }]);
-  assert.deepEqual(s.get("g"), { line: 0, half: 0, depth: 1, count: 2 });
-  assert.equal(s.get("a").count, 2);
-  assert.equal(s.get("h").line, 2);
+test("room reserves yard insets on both ends of an outer block", () => {
+  assert.equal(room(1146, { half: 0, depth: 1, count: 2 }, 8), 286.5 - 4 - 4);
 });
 
 test("both halves read left to right and stay ordered", () => {

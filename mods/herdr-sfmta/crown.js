@@ -1,5 +1,5 @@
 // Salesforce Tower's crown: a different light piece every night, in holiday colours on holiday nights.
-// The pieces, the nightly choice, the palettes and the dates are the Athena shipping lane's (qa-site line-port.js). Pure.
+// Pure.
 
 export const BEAT_MS = 640;
 const rnd = (a, b = 0) => {
@@ -25,8 +25,8 @@ const DAYS = {
 };
 const BEATS = [6, 10, 8, 2, 10]; // frames per piece: its repeat length, or enough beats to look alive for the two that never repeat
 
-// Local evenings since 1970, counted noon to noon, so one piece lasts the whole night.
-export const nightOf = (d) => Math.floor((d.getTime() - d.getTimezoneOffset() * 60000 - 43200000) / 86400000);
+// San Francisco evenings since 1970, counted noon to noon, so one piece lasts the whole night.
+export const nightOf = (c) => Math.floor((c.ms + c.offset * 3_600_000 - 43_200_000) / 86_400_000);
 const festOf = (night) => { // the night number's UTC calendar date is the evening's date
   const d = new Date(night * 864e5), m = d.getUTCMonth() + 1, day = d.getUTCDate();
   return FEST[DAYS[`${d.getUTCFullYear()}-${m}-${day}`] ?? DAYS[`${m}-${day}`] ?? (m === 6 ? "pride" : "")];

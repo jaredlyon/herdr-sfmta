@@ -1,24 +1,22 @@
 // The sky phase from the real clock and the weather from NWS observations at SFO. Pure.
-// Same rules as the Athena Shipping Lane (qa-site line.py normalize_reading, line-port.js lightAt).
 
 export const PHASES = ["night", "dawn", "day", "golden", "dusk"];
 const RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-export function lightAt(now, lat = 37.7749) {
-  const year = now.getFullYear();
-  const N = Math.floor((Date.UTC(year, now.getMonth(), now.getDate()) - Date.UTC(year, 0, 0)) / 86_400_000);
+export function lightAt(c, lat = 37.7749) {
+  const N = c.dayOfYear;
   const decl = 23.44 * Math.sin((360 / 365) * (284 + N) * RAD);
   const half = Math.acos(-Math.tan(lat * RAD) * Math.tan(decl * RAD)) / RAD / 15;
-  const noon = 12 + (now.getTimezoneOffset() !== new Date(year, 0, 1).getTimezoneOffset() ? 1 : 0);
+  const noon = c.dst ? 13 : 12;
   const sunrise = (noon - half) * 60, sunset = (noon + half) * 60;
-  const minute = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const minute = c.hours * 60 + c.minutes + c.seconds / 60;
   let phase = "night";
   for (const [at, next] of [[sunrise - 45, "dawn"], [sunrise + 30, "day"], [sunset - 75, "golden"], [sunset - 10, "dusk"], [sunset + 45, "night"]])
     if (minute >= at) phase = next;
   const nightLen = 1440 - sunset + sunrise;
   const nightFrac = minute >= sunset ? (minute - sunset) / nightLen : minute < sunrise ? (minute + 1440 - sunset) / nightLen : 0;
-  const lunar = ((((now.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / (29.530588853 * 86_400_000)) % 1) + 1) % 1;
+  const lunar = ((((c.ms - Date.UTC(2000, 0, 6, 18, 14)) / (29.530588853 * 86_400_000)) % 1) + 1) % 1;
   return { phase, sun: (minute - sunrise) / (sunset - sunrise), moon: Math.round(lunar * 8) % 8, nightFrac };
 }
 

@@ -25,6 +25,47 @@
       "muni-orange"
     ]
   ],
+  "cars": {
+    "bart-classic": {
+      "sheets": [
+        "bart-classic-car"
+      ],
+      "gap": 0
+    },
+    "bart-new": {
+      "sheets": [
+        "bart-new-car"
+      ],
+      "gap": 0
+    },
+    "cablecar": {
+      "sheets": [
+        "cable-trailer"
+      ],
+      "gap": 0
+    },
+    "fline": {
+      "sheets": [
+        "fline-blue",
+        "fline-orange",
+        "fline-yellow",
+        "fline-red"
+      ],
+      "gap": 3
+    },
+    "muni-red": {
+      "sheets": [
+        "muni-red-car"
+      ],
+      "gap": 0
+    },
+    "muni-orange": {
+      "sheets": [
+        "muni-orange-car"
+      ],
+      "gap": 0
+    }
+  },
   "center": {
     "tower": 8,
     "clock": {

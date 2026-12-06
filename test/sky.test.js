@@ -1,14 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lightAt, normalizeReading, fresh } from "../mods/herdr-sfmta/sky.js";
+import { wall } from "./wall.js";
 
 test("sky phase follows the clock", () => {
-  assert.equal(lightAt(new Date(2026, 5, 21, 12, 0)).phase, "day");
-  assert.equal(lightAt(new Date(2026, 5, 21, 3, 0)).phase, "night");
+  assert.equal(lightAt(wall(2026, 6, 21, 12, 0)).phase, "day");
+  assert.equal(lightAt(wall(2026, 6, 21, 3, 0)).phase, "night");
   // find sunset (sun crosses 1) on that day, then look 20 minutes earlier
   let m = 12 * 60;
-  while (lightAt(new Date(2026, 5, 21, 0, m)).sun < 1) m++;
-  assert.equal(lightAt(new Date(2026, 5, 21, 0, m - 20)).phase, "golden");
+  const at = (minute) => wall(2026, 6, 21, Math.floor(minute / 60), minute % 60);
+  while (lightAt(at(m)).sun < 1) m++;
+  assert.equal(lightAt(at(m - 20)).phase, "golden");
 });
 
 const obs = (p) => ({ properties: { timestamp: "2026-12-04T20:00:00Z", textDescription: "x", cloudLayers: [], presentWeather: [], visibility: { value: 16000 }, ...p } });

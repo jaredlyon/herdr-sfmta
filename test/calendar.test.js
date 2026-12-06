@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { season } from "../mods/herdr-sfmta/calendar.js";
+import { wall } from "./wall.js";
 
 test("San Francisco seasons", () => {
-  const at = (y, m, d) => season(new Date(y, m - 1, d));
+  const at = (y, m, d) => season(wall(y, m, d));
   assert.equal(at(2027, 2, 6), "lunar");
   assert.equal(at(2027, 2, 20), "lunar");
   assert.equal(at(2027, 2, 21), null);

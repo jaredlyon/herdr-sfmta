@@ -104,7 +104,8 @@ def load(man):
 
 
 def required(scene):
-    keys = [f"{t}.{f}" for pair in scene["trains"] for t in pair for f in ("dark", "lit", "open", "roll-a", "roll-b")]
+    names = [t for pair in scene["trains"] for t in pair] + [s for c in scene["cars"].values() for s in c["sheets"]]
+    keys = [f"{t}.{f}" for t in names for f in ("dark", "lit", "open", "roll-a", "roll-b")]
     keys += ["balloon.alert", "balloon.parcel", "signal.green", "signal.red", "signal.glow",
              "coconut.nap", "coconut.sit", "coconut.flag", "zzz.a", "zzz.b", "sun", "stars", "fog", "fogfront", "lowcloud",
              "rain.a", "rain.b", "splash.a", "splash.b", "stars-tw.a", "stars-tw.b"]
@@ -116,10 +117,6 @@ def check(meta, scene):
     for key in required(scene):
         if key not in meta:
             die(f"missing sprite '{key}' (referenced by name in the code)")
-    for pair in scene["trains"]:
-        for t in pair:
-            if not meta[f"{t}.lit"]["phased"]:
-                die(f"train sheet '{t}' must be phased")
     for it in scene["items"]:
         for key in it.get("frames") or [it.get("sprite")]:
             if key not in meta:
@@ -205,9 +202,9 @@ def preview(path, a, man, scene, meta, var):
 
     # sample trains: (line, half, stop, frame, balloon, name). Every train faces right; the stop math is
     # layout.js `stops` with one train per half.
-    cast = [(0, 0, "mid", "roll-a", None, "RHEA"), (0, 1, "yard", "dark", None, "MESH"),
-            (1, 0, "signal", "lit", "alert", "ATHENA 4m"), (1, 1, "mid", "roll-a", None, "QA"),
-            (2, 0, "station", "open", "parcel", "OMP 2m"), (2, 1, "mid", "roll-a", None, "FOG")]
+    cast = [(0, 0, "mid", "roll-a", None, "MISSION"), (0, 1, "yard", "dark", None, "CASTRO"),
+            (1, 0, "signal", "lit", "alert", "SUNSET 4m"), (1, 1, "mid", "roll-a", None, "HAIGHT"),
+            (2, 0, "station", "open", "parcel", "MARINA 2m"), (2, 1, "mid", "roll-a", None, "PRESIDIO")]
     half_w, gap, placed = W // 2, c["tower"] + 20, []
     for line, half, stop, frame, balloon, name in cast:
         sheet, rail = scene["trains"][line][half], scene["lines"][line]["railY"]
@@ -252,10 +249,8 @@ def preview(path, a, man, scene, meta, var):
         for y in sky["splash"]:
             tile("splash.a", y, alpha=wet)
     im.paste(dry, (0, rb))
-    for i, s in enumerate(c["signs"]):
-        texts.append((f"TAB {i + 1}", mid + s["x"] + 30, s["y"], "#1c345a", "#ffffff", None))
-    rows = [("RHEA", "ON TIME", "#ffb000"), ("ATHENA", "DELAYED 4m", "#ff4b3e"), ("OMP", "ARRIVED 2m", "#4be07a")], \
-           [("MESH", "IN YARD", "#6b7280"), ("QA", "ON TIME", "#ffb000"), ("FOG", "ON TIME", "#ffb000")]
+    rows = [("MISSION", "ON TIME", "#ffb000"), ("SUNSET", "DELAYED 4m", "#ff4b3e"), ("MARINA", "ARRIVED 2m", "#4be07a")], \
+           [("CASTRO", "IN YARD", "#6b7280"), ("HAIGHT", "ON TIME", "#ffb000"), ("PRESIDIO", "ON TIME", "#ffb000")]
     for b, side in zip(c["boards"], rows):
         im.paste(rgb("#0d0f14") + (255,), (mid + b["x"], b["y"], mid + b["x"] + b["w"], b["y"] + b["h"]))
         for i, (nm, tx, col) in enumerate(side):

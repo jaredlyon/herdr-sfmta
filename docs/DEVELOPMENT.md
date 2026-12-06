@@ -1,0 +1,109 @@
+# Development
+
+Run commands from the repository root. Node runs the pure JavaScript tests; Python with Pillow builds the art. Regenerating the bell additionally needs numpy and ffmpeg on PATH.
+
+## Manual install
+
+For a first install with these names available, the original build-and-copy script is:
+
+```bash
+python tools/build.py && npm test
+H=~/.config/herdr-app
+mkdir -p $H/mods/herdr-sfmta && rm -rf $H/mods/herdr-sfmta/art
+cp mods/herdr-sfmta/*.js mods/herdr-sfmta/mod.json mods/herdr-sfmta/bell.mp3 $H/mods/herdr-sfmta/
+[ -e $H/mods/herdr-sfmta/config.json ] || cp mods/herdr-sfmta/config.json $H/mods/herdr-sfmta/
+cp -r mods/herdr-sfmta/art $H/mods/herdr-sfmta/
+cp layouts/herdr-sfmta.json $H/layouts/
+herdr-app check $H/mods/herdr-sfmta
+herdr-app do layout.switch --name herdr-sfmta
+```
+
+The line testing `config.json` preserves installed pins. The script replaces installed code and art, so back up an existing installation before using it to update. If these names belong to a different layout or mod, rename this installation and its internal paths instead of overwriting. Ensure `~/.config/herdr-app/layouts/` exists. Also copy the Settings thumbnail:
+
+```bash
+cp layouts/herdr-sfmta.png ~/.config/herdr-app/layouts/
+```
+
+Read the local `~/.config/herdr-app/AGENTS.md` before installing. Needs herdr-app 0.1.19 or newer (it uses layout options). Merge options into `settings.json` rather than replacing the file; [README](../README.md) explains each option and pins. Verify the visible window after the initial check. If a remote/headless check cannot open a window, use the actual running client's `herdr-app status` and `herdr-app shot` to inspect it; that does not make the headless check a passing check.
+
+## Tests
+
+```bash
+npm test
+TZ=Asia/Tokyo npm test
+TZ=America/Los_Angeles npm test
+```
+
+These use Node's built-in test runner for the pure modules. They do not substitute for clicking trains, board rows and Coconut, hearing the bell, checking crisp art at the target display scaling, and inspecting the live and scripted scenes in a running client.
+
+## Art pipeline
+
+Needs Python with Pillow (and numpy plus ffmpeg for the bell).
+
+```bash
+python tools/draw.py                               # draws assets/*.png, writes assets/sprites.json and assets/scene.json
+python tools/build.py --preview /tmp/preview.png    # writes mods/herdr-sfmta/art/*.svg and art.gen.js, plus a preview
+python tools/bell.py                               # synthesizes mods/herdr-sfmta/bell.mp3
+```
+
+- `tools/draw.py` is the source of the art, the sheet manifest and the scene placement. Edit it, not the JSON or PNG files: rerunning it overwrites them.
+- Commit the generated files (`assets/`, `mods/herdr-sfmta/art/`, `art.gen.js`). Never hand-edit them.
+- Preview options: `--phase day|golden|dusk|night|dawn`, `--season lunar|pride|fleetweek|halloween|winter|newyear`, `--party`, `--cloud`, `--fog`, `--low`, `--rain` (each 0 to 1), `--coconut nap|sit|flag`, `--width` (strip width in art pixels).
+
+The preview shows the scene with sample trains. Its tags, signs and departure-board text are stand-ins for what the mod draws; it is not a live client capture. For example:
+
+```bash
+python3 -B tools/build.py --preview /tmp/preview.png --phase night --season lunar --cloud 0 --coconut sit
+```
+
+The public preview is `../preview.png`; the Settings thumbnail is `../layouts/herdr-sfmta.png`; the status, sky, weather, season and helper pictures are in `img/`. Live captures are taken with `herdr-app shot`; preserve nearest-neighbour scaling when enlarging pixel art.
+
+## Sheets (`assets/sprites.json`)
+
+A sheet is a PNG with its frames side by side, one art pixel per pixel. A sheet with `frames` gives sprites named `<sheet>.<frame>`; without, one sprite named `<sheet>`.
+
+- `phased`: built once per sky phase. A color in `swap` is replaced for that phase, a color in `glow` is left alone, every other color is darkened and tinted by the phase's `mul`, `tint` and `k`.
+- `flip`: a mirrored copy is built too.
+- File names: `<sprite>[.flip][.<phase>].svg`.
+
+## Scene (`assets/scene.json`)
+
+Coordinates are art pixels in a scene 125 tall. `lines[i].railY` is the first row below a train's wheels. `center` positions are offsets from the strip's middle column. Each entry in `items` has:
+
+| Field | Meaning |
+|---|---|
+| `sprite` | sprite name; or `frames`, two sprites shown in turn for `frameMs` each. With two numbers in `frameMs`, each frame comes and goes at its own pace instead |
+| `anchor` | `left` (x from the left edge), `right` (x inset from the right edge), `center` (x offset from the middle), `tile` (repeated across the strip) |
+| `x`, `y` | position |
+| `stage` | `far` (on the horizon, behind the fog bank), `back` (behind the trains), `platform` (the platform edges, in front of the trains' wheels), `fore` (in front of the trains) |
+| `flip` | use the mirrored copy |
+| `minW` | hidden when the strip is narrower than this |
+| `show` | `party`, `rain`, `lit` (dusk, night and dawn), `season:<name>`, or `cloud:<n>` (shown when cloud cover in sixths is at least n) |
+| `animate` | `lit`: a `frames` item stands still on its first frame by day |
+| `pulse` | fade down and up every this many ms (warning beacons) |
+| `dip` | show for half a second every this many ms (the dim overlay of a flickering lamp) |
+| `line` | the line a platform edge belongs to |
+
+`sky.horizon` is the row where the sky ends and the bay begins; it lies behind the viaduct, so sky, bridges, hills and weather read as one view across the elevated and street levels. `sky.fogFrontY` and `sky.splash` are the rows of the front fog wisps and of the rain splashes; `center.zzz` is where Coconut's sleep letters go. `crown` is where `crown.js` draws Salesforce Tower's lights. A `<sheet>-dim` sheet holds the two overlays that switch some of a sheet's lights off.
+
+### Extra cars (`SCENE.cars`)
+
+`tools/draw.py` writes this field into the scene; `tools/build.py` exports it through `art.gen.js`:
+
+```json
+"cars": {
+  "bart-classic": { "sheets": ["bart-classic-car"], "gap": 0 },
+  "bart-new":     { "sheets": ["bart-new-car"], "gap": 0 },
+  "cablecar":     { "sheets": ["cable-trailer"], "gap": 1 },
+  "fline":        { "sheets": ["fline-blue", "fline-orange", "fline-yellow", "fline-red"], "gap": 3 },
+  "muni-red":     { "sheets": ["muni-red-car"], "gap": 0 },
+  "muni-orange":  { "sheets": ["muni-orange-car"], "gap": 0 }
+}
+```
+
+- Sheet names and the key set are fixed. `gap` (art px between vehicles, may be negative) is the artist's to tune.
+- Every car sheet has exactly the frames `dark, lit, open, roll-a, roll-b`, faces right, and stands on the same wheel line as its lead (the code bottom-aligns parts).
+- Extra car `k` (0 = next to the lead) uses `sheets[k % sheets.length]`; its width is `SPRITES["<sheet>.lit"].w`.
+- `muni-red`, `muni-orange`, `muni-red-car`, `muni-orange-car` are NOT phased (subway trains keep daytime colours at every hour). All other train and car sheets are phased.
+
+The world caps extra cars at four and at the number that fits in the train's track block. A rolling train keeps its current length until it stands or returns off screen; labels show any excess helper count. Rebuild generated art after changing sheets or gaps.
