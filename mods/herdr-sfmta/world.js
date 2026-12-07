@@ -4,8 +4,9 @@
 // in again from the left; a train whose stop is behind it goes round the same way without waiting.
 import { slots, stops, room } from "./layout.js";
 import { SPRITES, SCENE } from "./art.gen.js";
+import { hash, liveryFor, carSheets } from "./livery.js";
 
-export const SPEED = { "bart-classic": 220, "bart-new": 220, "muni-red": 180, "muni-orange": 180, fline: 150, cablecar: 110 }; // art px per second, by train sheet
+export const SPEED = { "bart-classic": 220, "bart-new": 220, "muni-red": 180, "muni-orange": 180, fline: 150, cablecar: 110 }; // art px per second, by train kind
 export const GAP = [10_000, 20_000];                     // ms a working train stays off screen between passes
 export const RAMP = [[0.2, 20], [0.45, 30], [0.7, 40]];  // [fraction of full speed, art px] steps pulling away from a stop; run backwards to brake
 export const ENTRY_CLEAR = 0.3;                          // a train comes in only when every rolling train on its line is past this fraction of the strip
@@ -27,11 +28,6 @@ export const posAt = (t, now) => {
   return dur ? from + (to - from) * Math.min(1, Math.max(0, (now - t0) / dur)) : to;
 };
 
-const hash = (s) => { // 32-bit FNV-1a
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
-  return h >>> 0;
-};
 export const gapMs = (address, lap, [lo, hi] = GAP) => lo + (hash(`${address}:${lap}`) % (hi - lo + 1));
 
 // The legs of a run from x0 to x1 at full speed `v`: RAMP steps up from the current fraction `f0`,
@@ -79,21 +75,20 @@ export function createWorld({ gap = GAP } = {}) {
   return { trains: new Map(), first: true, width: null, dones: [], party: null, partyReadyAt: 0, gap };
 }
 
-const carWidth = (car, k) => SPRITES[`${car.sheets[k % car.sheets.length]}.lit`].w;
-const lengthOf = (sheet, n) => {
-  const car = SCENE.cars?.[sheet];
+const carWidth = (sheets, k) => SPRITES[`${sheets[k]}.lit`].w;
+const lengthOf = (sheet, sheets, gap, n) => {
   let len = SPRITES[`${sheet}.lit`].w;
-  for (let k = 0; k < n; k++) len += car.gap + carWidth(car, k);
+  for (let k = 0; k < n; k++) len += gap + carWidth(sheets, k);
   return len;
 };
 const partsOf = (t) => {
-  const base = SPRITES[`${t.sheet}.lit`].w, car = SCENE.cars?.[t.sheet];
+  const base = SPRITES[`${t.sheet}.lit`].w;
   let x = t.len - base;
   const parts = [{ sheet: t.sheet, x, w: base }];
   for (let k = 0; k < t.cars; k++) {
-    const w = carWidth(car, k);
-    x -= car.gap + w;
-    parts.push({ sheet: car.sheets[k % car.sheets.length], x, w });
+    const w = carWidth(t.sheets, k);
+    x -= t.gap + w;
+    parts.push({ sheet: t.sheets[k], x, w });
   }
   return parts;
 };
@@ -105,27 +100,34 @@ export function step(w, input, now) {
   for (const info of input.agents) {
     present.add(info.address);
     const slot = S.get(info.address);
-    const sheet = SCENE.trains[slot.line][slot.half];
-    const base = SPRITES[`${sheet}.lit`].w, car = SCENE.cars?.[sheet];
+    const kind = SCENE.trains[slot.line][slot.half], seed = info.seed ?? info.address;
+    const wantedSheet = liveryFor(kind, seed, info.livery)?.sheet ?? kind;
+    let t = w.trains.get(info.address);
+    const moved = t && (t.slot.line !== slot.line || t.slot.half !== slot.half || t.slot.depth !== slot.depth || t.slot.count !== slot.count || input.width !== w.width);
+    const pos = t ? posAt(t, now) : null;
+    const repaint = !t || moved || (wantedSheet !== t.sheet && !rolling(t, now)
+      && (Math.abs(pos - t.st.enter) < 0.5 || Math.abs(pos - t.st.exit) < 0.5));
+    const sheet = repaint ? wantedSheet : t.sheet;
+    const sheets = repaint ? carSheets(kind, sheet, seed, MAX_CARS) : t.sheets;
+    const gap = SCENE.cars?.[kind]?.gap ?? 0;
     const available = room(input.width, slot, SCENE.center.tower);
-    let fit = 0, size = base;
-    while (car && fit < MAX_CARS && size + car.gap + carWidth(car, fit) <= available) {
-      size += car.gap + carWidth(car, fit);
+    let fit = 0, size = SPRITES[`${sheet}.lit`].w;
+    while (fit < sheets.length && size + gap + carWidth(sheets, fit) <= available) {
+      size += gap + carWidth(sheets, fit);
       fit++;
     }
     const want = Math.min(info.helpers ?? 0, fit);
-    let t = w.trains.get(info.address);
     if (!t) {
-      const len = lengthOf(sheet, want), st = stops(input.width, slot, len, SCENE.center.tower);
-      t = { address: info.address, status: info.status, slot, sheet, cars: want, len, st, v: SPEED[sheet], lap: 0, holdUntil: now, leaving: false };
+      const len = lengthOf(sheet, sheets, gap, want), st = stops(input.width, slot, len, SCENE.center.tower);
+      t = { address: info.address, status: info.status, slot, kind, sheet, sheets, gap, cars: want, len, st, v: SPEED[kind], lap: 0, holdUntil: now, leaving: false };
       place(t, w.first ? stopFor(st, info.status) : st.enter, now);
       w.trains.set(info.address, t);
     } else {
-      const moved = t.slot.line !== slot.line || t.slot.half !== slot.half || t.slot.depth !== slot.depth || t.slot.count !== slot.count || input.width !== w.width;
       const cars = moved || !rolling(t, now) ? want : t.cars;
-      const changed = cars !== t.cars, old = t.st, pos = posAt(t, now);
-      const len = lengthOf(sheet, cars), st = stops(input.width, slot, len, SCENE.center.tower);
-      Object.assign(t, { slot, sheet, cars, len, st, v: SPEED[sheet], leaving: false });
+      const changed = cars !== t.cars || sheet !== t.sheet, old = t.st;
+      const len = moved || changed ? lengthOf(sheet, sheets, gap, cars) : t.len;
+      const st = moved || changed ? stops(input.width, slot, len, SCENE.center.tower) : t.st;
+      Object.assign(t, { slot, kind, sheet, sheets, gap, cars, len, st, v: SPEED[kind], leaving: false });
       if (moved) place(t, stopFor(st, info.status), now);
       else if (changed) place(t, Math.abs(pos - old.enter) < 0.5 ? st.enter : Math.abs(pos - old.exit) < 0.5 ? st.exit : stopFor(st, info.status), now);
       if (t.status !== info.status && info.status === "done" && !w.first) { w.dones.push(now); events.push("bell"); }

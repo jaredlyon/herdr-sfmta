@@ -17,6 +17,7 @@ test("Spread out fills six spots then the next block without a train cap", () =>
     [0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 0], [2, 0, 0], [2, 1, 0],
     [0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 1],
   ]);
+  assert.ok(placed.every((a) => a.livery === null));
   assert.ok(placed.every((a) => !a.pinned));
 });
 
@@ -47,6 +48,7 @@ test("By tab wraps after three tabs and respects a lone second pane", () => {
   const agents = Array.from({ length: 4 }, (_, i) => agent(i, { tabIndex: i + 1, seat: i === 0 ? 1 : 0 }));
   const { placed, memory } = assign(agents, opts("tab"), { t1: { tag: "spread", line: 2, seat: 0 } });
   assert.deepEqual(positions(placed), [[0, 1, 1000], [1, 0, 1001], [2, 0, 1002], [0, 0, 1003]]);
+  assert.ok(placed.every((a) => a.livery === null));
   assert.deepEqual(memory, {});
 });
 
@@ -75,6 +77,7 @@ test("pins use the first match, optional sides, tab numbers and trimmed case-ins
   const { placed, memory } = assign(agents, opts("spread", pins), { t1: { tag: "spread", line: 0, seat: 0 } });
   assert.deepEqual(positions(placed), [[2, 1, 1000], [1, 0, 0], [1, 1, 0], [0, 0, 0]]);
   assert.deepEqual(placed.map((a) => a.pinned), [true, true, true, false]);
+  assert.ok(placed.every((a) => a.livery === null));
   assert.equal(Object.hasOwn(memory, "t1"), false);
   assert.deepEqual(memory.t2, { tag: "pin", line: 1, seat: 0 });
   assert.deepEqual(memory.t3, { tag: "pin", line: 1, seat: 1 });
@@ -87,6 +90,47 @@ test("cleanPins drops invalid pins and handles non-array input", () => {
   const bad = [{ name: "MISSION" }, { level: "roof", tab: 1 }, { level: "street" }, { level: "street", name: "MISSION", side: "north" }, null, [], 4, { level: "street", tab: 0 }, { level: "street", tab: 1.5 }];
   assert.deepEqual(cleanPins([...good, ...bad]), { pins: good, dropped: bad.length });
   for (const raw of [undefined, null, {}, "pins"]) assert.deepEqual(cleanPins(raw), { pins: [], dropped: 0 });
+});
+
+test("livery pins infer their fixed street side and preserve the selected paint", () => {
+  const liveries = new Map([["boat", { line: 1, half: 1 }], ["powell-blue", { line: 1, half: 0 }]]);
+  const raw = [
+    { name: "docs", livery: " BOAT " },
+    { name: "x", livery: "powell-blue" },
+    { name: "same", level: "street", side: "east", livery: "boat" },
+  ];
+  const { pins, dropped } = cleanPins(raw, liveries);
+  assert.equal(dropped, 0);
+  assert.deepEqual(pins, [
+    { name: "docs", level: "street", side: "east", livery: "boat" },
+    { name: "x", level: "street", side: "west", livery: "powell-blue" },
+    { name: "same", level: "street", side: "east", livery: "boat" },
+  ]);
+  assert.equal(raw[0].livery, " BOAT ");
+  assert.equal(raw[0].level, undefined);
+  const { placed, memory } = assign([
+    agent(0, { name: "docs" }), agent(1, { name: "x" }), agent(2),
+  ], opts("spread", pins));
+  assert.deepEqual(positions(placed), [[1, 1, 1000], [1, 0, 1001], [0, 0, 0]]);
+  assert.deepEqual(placed.map((a) => a.livery), ["boat", "powell-blue", null]);
+  assert.deepEqual(placed.map((a) => a.pinned), [true, true, false]);
+  assert.equal(Object.hasOwn(memory, "t1"), false);
+  assert.equal(Object.hasOwn(memory, "t2"), false);
+});
+
+test("livery pins reject unknown paint, conflicting places and missing matchers", () => {
+  const liveries = new Map([["boat", { line: 1, half: 1 }]]);
+  const bad = [
+    { name: "x", level: "subway", livery: "boat" },
+    { name: "x", side: "west", livery: "boat" },
+    { name: "x", livery: "nope" },
+    { livery: "boat" },
+    { name: "x", livery: null },
+    { name: "x", livery: 2 },
+    { name: "x", livery: "" },
+  ];
+  assert.deepEqual(cleanPins(bad, liveries), { pins: [], dropped: bad.length });
+  assert.deepEqual(cleanPins([{ name: "x", livery: "boat" }]), { pins: [], dropped: 1 });
 });
 
 test("live helpers ride their nearest train, including remote unprefixed parents", () => {

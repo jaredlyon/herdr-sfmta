@@ -44,6 +44,7 @@ Needs Python with Pillow (and numpy plus ffmpeg for the bell).
 python tools/draw.py                               # draws assets/*.png, writes assets/sprites.json and assets/scene.json
 python tools/build.py --preview /tmp/preview.png    # writes mods/herdr-sfmta/art/*.svg and art.gen.js, plus a preview
 python tools/bell.py                               # synthesizes mods/herdr-sfmta/bell.mp3
+python3 -B tools/build.py --fleet docs/img/fleet.png # renders every train and livery, lit by day with pin names
 ```
 
 - `tools/draw.py` is the source of the art, the sheet manifest and the scene placement. Edit it, not the JSON or PNG files: rerunning it overwrites them.
@@ -94,16 +95,50 @@ Coordinates are art pixels in a scene 125 tall. `lines[i].railY` is the first ro
 "cars": {
   "bart-classic": { "sheets": ["bart-classic-car"], "gap": 0 },
   "bart-new":     { "sheets": ["bart-new-car"], "gap": 0 },
-  "cablecar":     { "sheets": ["cable-trailer"], "gap": 1 },
-  "fline":        { "sheets": ["fline-blue", "fline-orange", "fline-yellow", "fline-red"], "gap": 3 },
+  "cablecar":     { "gap": 0 },
+  "fline":        { "gap": 3 },
   "muni-red":     { "sheets": ["muni-red-car"], "gap": 0 },
   "muni-orange":  { "sheets": ["muni-orange-car"], "gap": 0 }
 }
 ```
 
-- Sheet names and the key set are fixed. `gap` (art px between vehicles, may be negative) is the artist's to tune.
+- The kind keys are fixed. `gap` is the space in art pixels between vehicles (it may be negative). Streetcars use 3; cable cars use 0.
 - Every car sheet has exactly the frames `dark, lit, open, roll-a, roll-b`, faces right, and stands on the same wheel line as its lead (the code bottom-aligns parts).
-- Extra car `k` (0 = next to the lead) uses `sheets[k % sheets.length]`; its width is `SPRITES["<sheet>.lit"].w`.
+- For BART and Muni, extra car `k` (0 = next to the lead) uses `sheets[k % sheets.length]`. For F-line and cable cars, `livery.js` chooses follower sheets from `SCENE.liveries` below. Every part's width is `SPRITES["<sheet>.lit"].w`.
 - `muni-red`, `muni-orange`, `muni-red-car`, `muni-orange-car` are NOT phased (subway trains keep daytime colours at every hour). All other train and car sheets are phased.
 
 The world caps extra cars at four and at the number that fits in the train's track block. A rolling train keeps its current length until it stands or returns off screen; labels show any excess helper count. Rebuild generated art after changing sheets or gaps.
+
+### Liveries (`SCENE.liveries`)
+
+`SCENE.trains` stays `[["bart-classic", "bart-new"], ["cablecar", "fline"], ["muni-red", "muni-orange"]]`: these are vehicle kinds, not paint names. `tools/draw.py` writes the livery lists into the scene and `tools/build.py` exports them through `art.gen.js`. Their entries have these shapes:
+
+```js
+{
+  fline: [
+    { name: "muni", sheet: "fline", weight: 178, recalls: "San Francisco Muni", pcc: true },
+    // 37 more entries, in the generator's order
+  ],
+  cablecar: [
+    { name: "powell", sheet: "cablecar", weight: 190, recalls: "Powell Street", trailer: "cable-trailer" },
+    // 13 more entries, in the generator's order
+  ],
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | Pin name, unique across both kinds; lower-case letters, digits and hyphens only. |
+| `sheet` | Lead sprite sheet with `dark`, `lit`, `open`, `roll-a`, `roll-b` frames. |
+| `weight` | Positive integer used for the seeded random pick. List order determines the weighted intervals. |
+| `recalls` | Short human label printed on the fleet sheet. |
+| `pcc` | F-line only: true for the 30 PCC schemes, false for the eight one-off cars. |
+| `trailer` | Cable car only: the matching trailer's sprite sheet. |
+
+The 38 F-line entries total weight 6000: 30 PCC schemes at 178 each; `milan-orange`, `milan-green`, `milan-yellow` at 80 each; `new-orleans`, `melbourne`, `car-1` at 120 each; `boat`, `boat-red` at 30 each. Their sheet names are `fline-<name>`, except `muni`, whose sheet is `fline`.
+
+The 14 cable-car entries total weight 2400. `powell`, `powell-1888`, `powell-green`, `municipal`, `white-front`, `sacramento-clay`, `white-front-late`, `united-green`, `powell-mason`, `powell-blue`, `market-street` and `united-red` each have weight 190; `california` and `california-green` each have weight 60. Their sheets are `cable-<name>` and their trailers `cable-trailer-<name>`, except `powell`, which uses `cablecar` and `cable-trailer`.
+
+`livery.js` chooses a lead from the kind's weighted list using the agent's seed, unless a matching livery pin selects it. F-line followers use seeded PCC schemes, excluding a PCC lead's paint and repeating none within the four-car limit; one-off cars never follow. Cable-car trailers match the lead. BART and Muni keep using `SCENE.cars` unchanged.
+
+Widths vary: read `SPRITES["<sheet>.lit"].w` rather than assuming PCC or Powell dimensions. A train keeps its paint while visible; a changed pick waits until it stands off screen.

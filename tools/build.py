@@ -1,7 +1,8 @@
 """Compiles assets/*.png into mods/herdr-sfmta/art/*.svg and art.gen.js.
 
-    python tools/build.py [--preview docs/preview.png] [--phase day] [--season winter] [--party]
+    python tools/build.py [--preview out.png] [--phase day] [--season winter] [--party]
                           [--cloud 0.5] [--fog 0] [--low 0] [--rain 0] [--coconut flag] [--width 1146]
+                          [--fleet docs/img/fleet.png]
 
 Inputs are assets/sprites.json and assets/scene.json (both written by tools/draw.py).
 """
@@ -104,7 +105,8 @@ def load(man):
 
 
 def required(scene):
-    names = [t for pair in scene["trains"] for t in pair] + [s for c in scene["cars"].values() for s in c["sheets"]]
+    names = [t for pair in scene["trains"] for t in pair] + [s for c in scene["cars"].values() for s in c.get("sheets", [])]
+    names += [s for kind in scene["liveries"].values() for v in kind for s in (v["sheet"], *([v["trailer"]] if "trailer" in v else []))]
     keys = [f"{t}.{f}" for t in names for f in ("dark", "lit", "open", "roll-a", "roll-b")]
     keys += ["balloon.alert", "balloon.parcel", "signal.green", "signal.red", "signal.glow",
              "coconut.nap", "coconut.sit", "coconut.flag", "zzz.a", "zzz.b", "sun", "stars", "fog", "fogfront", "lowcloud",
@@ -270,6 +272,57 @@ def preview(path, a, man, scene, meta, var):
     big.convert("RGB").save(path)
 
 
+def fleet(path, man, scene, meta, var):
+    """The appendix sheet: every train and livery, lit by day at 3x, with its pin name and what it recalls."""
+    Z, CW, CH, COLS, HEAD = 3, 400, 132, 4, 44
+    sky, rail = rgb(scene["sky"]["bands"]["day"][3]), rgb("#3a4258")
+    lit = lambda sheet: var[f"{sheet}.lit", False, "day" if meta[f"{sheet}.lit"]["phased"] else None]
+
+    def train(sheets, gap):                                            # lead first; cars to its left, bottom-aligned
+        ims = [lit(s) for s in sheets]
+        w, h = sum(i.width for i in ims) + gap * (len(ims) - 1), max(i.height for i in ims)
+        out, x = Image.new("RGBA", (w, h), (0, 0, 0, 0)), w
+        for im in ims:
+            x -= im.width
+            out.alpha_composite(im, (x, h - im.height))
+            x -= gap
+        return out
+
+    cars, liv = scene["cars"], scene["liveries"]
+    two = lambda kind, label, note: (label, note, train([kind, cars[kind]["sheets"][0]], cars[kind]["gap"]))
+    groups = [                                                         # (title, cells, columns a cell spans)
+        ("BART, on the elevated line (shown with one helper car)",
+         [two("bart-classic", "west side", "BART's original cars, 1972"), two("bart-new", "east side", "BART's new cars, 2018")], 2),
+        ("Muni Metro, in the subway (shown with one helper car)",
+         [two("muni-red", "west side", "Muni light rail, red stripe"), two("muni-orange", "east side", "Muni light rail, orange stripe")], 2),
+        ("Cable cars, street level west (each shown with its trailer, the helper car)",
+         [(v["name"], v["recalls"], train([v["sheet"], v["trailer"]], cars["cablecar"]["gap"])) for v in liv["cablecar"]], 1),
+        ("F-line streetcars, street level east: the PCC paints (a lead's helper cars are other PCC paints)",
+         [(v["name"], v["recalls"], train([v["sheet"]], 0)) for v in liv["fline"] if v["pcc"]], 1),
+        ("F-line streetcars: the rare one-off cars",
+         [(v["name"], v["recalls"], train([v["sheet"]], 0)) for v in liv["fline"] if not v["pcc"]], 1),
+    ]
+    height = lambda cells, span: -(-len(cells) * span // COLS) * CH
+    im = Image.new("RGB", (COLS * CW, sum(height(c, s) for _, c, s in groups) + len(groups) * HEAD + 8), rgb("#0d0f14"))
+    d, big, small = ImageDraw.Draw(im), ImageFont.load_default(20), ImageFont.load_default(14)
+    y = 0
+    for title, cells, span in groups:
+        d.text((12, y + 12), title, fill="#ffffff", font=big)
+        y += HEAD
+        w, per = CW * span, COLS // span
+        for k, (name, note, t) in enumerate(cells):
+            x, cy = (k % per) * w, y + (k // per) * CH
+            im.paste(sky, (x + 6, cy, x + w - 6, cy + 90))
+            im.paste(rail, (x + 6, cy + 86, x + w - 6, cy + 87))
+            t3 = t.resize((t.width * Z, t.height * Z), Image.NEAREST)
+            im.paste(t3, (x + (w - t3.width) // 2, cy + 86 - t3.height), t3)
+            d.text((x + 8, cy + 93), name, fill="#ffb000", font=small)
+            d.text((x + 8, cy + 110), note, fill="#c9cdd3", font=small)
+        y += height(cells, span)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    im.save(path, optimize=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--preview")
@@ -280,6 +333,7 @@ def main():
     for w in ("cloud", "fog", "low", "rain"):
         ap.add_argument(f"--{w}", type=float, default=0.34 if w == "cloud" else 0)
     ap.add_argument("--coconut", default="flag", choices=["nap", "sit", "flag"])
+    ap.add_argument("--fleet")
     a = ap.parse_args()
     man = json.loads((ASSETS / "sprites.json").read_text(encoding="utf-8"))
     scene = json.loads((ASSETS / "scene.json").read_text(encoding="utf-8"))
@@ -290,6 +344,9 @@ def main():
     if a.preview:
         preview(a.preview, a, man, scene, meta, var)
         print(f"wrote {a.preview}")
+    if a.fleet:
+        fleet(a.fleet, man, scene, meta, var)
+        print(f"wrote {a.fleet}")
 
 
 if __name__ == "__main__":

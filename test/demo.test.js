@@ -30,7 +30,7 @@ test("two cycles throw a party and PRESIDIO leaves and comes back", () => {
     const snap = demoSnapshot(ms);
     const placed = assign(snap.agents, { levels: "spread", pins: [] }, memory);
     memory = placed.memory;
-    const agents = snap.agents.map((a, i) => ({ ...a, ...placed.placed[i] }));
+    const agents = snap.agents.map((a, i) => ({ ...a, ...placed.placed[i], livery: a.livery }));
     const v = step(w, { width: 1146, levels: "spread", agents }, ms);
     party ||= v.party;
     const presidio = v.trains.find((t) => t.address === "t6"), here = snap.agents.some((a) => a.address === "t6");
@@ -71,4 +71,19 @@ test("the busy demo has twelve trains with fixed statuses and helper counts", ()
   for (const a of snap.agents) assert.equal(a.since, ["blocked", "done"].includes(a.status) ? 1234 : null);
   assert.equal(snap.phase, "day");
   assert.equal(snap.weather.rain, 0);
+});
+
+test("every demo mode carries stable seeds and the named street liveries", () => {
+  for (const mode of [true, "still", "busy"]) {
+    const snap = demoSnapshot(50_000, 0, mode);
+    for (const a of snap.agents) {
+      assert.equal(a.seed, a.address);
+      assert.equal(a.livery, a.address === "t3" ? "powell" : a.address === "t4" ? "boat" : null);
+    }
+    const placed = assign(snap.agents, { levels: "spread", pins: [] }).placed;
+    const agents = snap.agents.map((a, i) => ({ ...a, ...placed[i], livery: a.livery }));
+    const view = step(createWorld(), { width: 1146, agents }, 0);
+    assert.equal(view.trains.find((t) => t.address === "t3").sheet, "cablecar");
+    assert.equal(view.trains.find((t) => t.address === "t4").sheet, "fline-boat");
+  }
 });

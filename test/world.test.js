@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createWorld, step, posAt, trainName, legs, gapMs, GAP, ENTRY_CLEAR, MAX_CARS, SPEED } from "../mods/herdr-sfmta/world.js";
 import { slots, stops } from "../mods/herdr-sfmta/layout.js";
 import { SPRITES, SCENE } from "../mods/herdr-sfmta/art.gen.js";
+import { liveryFor } from "../mods/herdr-sfmta/livery.js";
 
 const W = 1146;
 const TABS = ["north", "north", "mid", "mid", "south", "south"];
@@ -17,7 +18,9 @@ const IDLE = Array(6).fill("idle");
 const only = (i, status) => six(IDLE.map((s, k) => (k === i - 1 ? status : s)));
 const stopsOf = (agents, address) => {
   const slot = slots(agents).get(address);
-  const len = SPRITES[`${SCENE.trains[slot.line][slot.half]}.lit`].w;
+  const a = agents.find((a) => a.address === address), kind = SCENE.trains[slot.line][slot.half];
+  const sheet = liveryFor(kind, a.seed ?? address, a.livery)?.sheet ?? kind;
+  const len = SPRITES[`${sheet}.lit`].w;
   return stops(W, slot, len, SCENE.center.tower);
 };
 const train = (v, address) => v.trains.find((t) => t.address === address);
@@ -271,12 +274,12 @@ test("signs follow the level rule, ignoring pinned trains", () => {
 
 test("helper cars fit their block, with undisplayed helpers on the label", () => {
   const w = createWorld();
-  const a = { ...agent(1, "idle"), helpers: 2 }, car = SCENE.cars["bart-classic"];
-  const width = SPRITES[`${car.sheets[0]}.lit`].w;
+  const a = { ...agent(1, "idle"), helpers: 2 }, gap = SCENE.cars["bart-classic"].gap;
   let t = train(step(w, { width: W, levels: "tab", agents: [a] }, 0), a.address);
+  const widths = t.parts.map((p) => SPRITES[`${p.sheet}.lit`].w);
   assert.equal(t.parts.length, 3);
-  assert.equal(t.len, 108 + 2 * (car.gap + width));
-  assert.deepEqual(t.parts.map((p) => p.x), [2 * (car.gap + width), car.gap + width, 0]);
+  assert.equal(t.len, widths.reduce((sum, width) => sum + width, 2 * gap));
+  assert.deepEqual(t.parts.map((p) => p.x), [widths[1] + widths[2] + 2 * gap, widths[2] + gap, 0]);
   assert.equal(t.seg.to, stops(W, slots([a]).get(a.address), t.len, SCENE.center.tower).yard);
   assert.equal(t.label, "MISSION");
   a.helpers = 7;
@@ -302,7 +305,7 @@ test("a rolling train gains helper cars only after wrapping off screen", () => {
   assert.equal(train(wrapped.v, a.address).seg.to, -train(wrapped.v, a.address).len - 8);
 });
 
-test("the next pass enters at the sheet's full speed", () => {
+test("the next pass enters at the kind's full speed", () => {
   const w = createWorld();
   const a = [agent(1, "working")];
   const entry = play(w, a, 0, 60_000, { stop: (v) => train(v, "t1").id === "t:t1:1" && train(v, "t1").frame === "roll" });
@@ -310,7 +313,92 @@ test("the next pass enters at the sheet's full speed", () => {
   assert.equal(train(entry.v, "t1").id, "t:t1:1");
   assert.equal(t.f, 1);
   assert.equal(t.seg.from, t.st.enter);
-  assert.ok(Math.abs((t.seg.to - t.seg.from) / t.seg.dur * 1000 - SPEED[t.sheet]) < 0.1);
+  assert.ok(Math.abs((t.seg.to - t.seg.from) / t.seg.dur * 1000 - SPEED[t.kind]) < 0.1);
+});
+
+test("a streetcar keeps its seeded paint and follower sheets across steps", () => {
+  const w = createWorld(), a = { ...agent(4, "idle"), seed: "a", helpers: 2 };
+  const first = train(step(w, { width: W, agents: [a] }, 0), a.address);
+  assert.equal(first.sheet, liveryFor("fline", "a").sheet);
+  for (const now of [1, 1000, 10_000]) {
+    const next = train(step(w, { width: W, agents: [a] }, now), a.address);
+    assert.equal(next.sheet, first.sheet);
+    assert.deepEqual(next.parts, first.parts);
+  }
+  const fallback = { ...agent(4, "idle"), livery: "not-a-livery" };
+  const t = train(step(createWorld(), { width: W, agents: [fallback] }, 0), fallback.address);
+  assert.equal(t.sheet, liveryFor("fline", fallback.address).sheet);
+});
+
+test("a visible streetcar takes a new paint only after running off screen", () => {
+  const w = createWorld(), a = { ...agent(4, "idle"), seed: "a", livery: "muni", helpers: 2 };
+  const first = train(step(w, { width: W, agents: [a] }, 0), a.address);
+  a.livery = "boat";
+  const waiting = train(step(w, { width: W, agents: [a] }, 1), a.address);
+  assert.equal(waiting.sheet, "fline");
+  assert.deepEqual(waiting.parts, first.parts);
+  assert.equal(waiting.len, first.len);
+  a.status = "working";
+  const wrapped = play(w, [a], 2, 60_000, {
+    each: (v) => {
+      const t = train(v, a.address);
+      if (t.id === "t:t4:0") {
+        assert.equal(t.sheet, "fline");
+        assert.equal(t.len, first.len);
+      }
+    },
+    stop: (v) => train(v, a.address).id === "t:t4:1",
+  });
+  const painted = train(wrapped.v, a.address);
+  assert.equal(painted.id, "t:t4:1");
+  assert.equal(painted.sheet, "fline-boat");
+  assert.equal(painted.seg.to, -painted.len - 8);
+  const returning = play(w, [a], wrapped.t + 1, 90_000, {
+    stop: (v) => train(v, a.address).id === "t:t4:1" && train(v, a.address).frame === "roll",
+  });
+  assert.equal(train(returning.v, a.address).sheet, "fline-boat");
+  assert.equal(train(returning.v, a.address).frame, "roll");
+});
+
+test("a cable car's helper trailers match its paint and use their own widths", () => {
+  const a = { ...agent(3, "idle"), livery: "powell-blue", helpers: 2 };
+  const t = train(step(createWorld(), { width: W, agents: [a] }, 0), a.address);
+  assert.deepEqual(t.parts.map((p) => p.sheet), ["cable-powell-blue", "cable-trailer-powell-blue", "cable-trailer-powell-blue"]);
+  assert.equal(t.len, t.parts.reduce((len, p) => len + SPRITES[`${p.sheet}.lit`].w, 0));
+});
+
+test("BART ignores livery pins and seeds", () => {
+  const w = createWorld(), a = { ...agent(2, "idle"), seed: "a", livery: "boat", helpers: 2 };
+  const first = train(step(w, { width: W, agents: [a] }, 0), a.address);
+  assert.equal(first.sheet, "bart-new");
+  assert.deepEqual(first.parts.map((p) => p.sheet), ["bart-new", "bart-new-car", "bart-new-car"]);
+  a.seed = "b";
+  a.livery = "powell-blue";
+  const next = train(step(w, { width: W, agents: [a] }, 1), a.address);
+  assert.deepEqual(next.parts, first.parts);
+  assert.equal(next.len, first.len);
+});
+
+test("a boat streetcar cruises at the streetcar kind's speed", () => {
+  const w = createWorld(), a = { ...agent(4, "working"), livery: "boat" };
+  const entry = play(w, [a], 0, 60_000, {
+    stop: (v) => train(v, a.address).id === "t:t4:1" && train(v, a.address).frame === "roll",
+  });
+  const t = w.trains.get(a.address);
+  assert.equal(train(entry.v, a.address).sheet, "fline-boat");
+  assert.equal(t.v, SPEED.fline);
+  assert.equal(t.f, 1);
+  assert.ok(Math.abs((t.seg.to - t.seg.from) / t.seg.dur * 1000 - SPEED.fline) < 0.1);
+});
+
+test("re-placement applies pending paint and recomputes the train's stop", () => {
+  const w = createWorld(), a = { ...agent(4, "idle"), livery: "muni", helpers: 2 };
+  step(w, { width: W, agents: [a] }, 0);
+  a.livery = "boat";
+  const t = train(step(w, { width: W + 100, agents: [a] }, 1), a.address);
+  assert.equal(t.sheet, "fline-boat");
+  assert.equal(t.len, t.parts.reduce((len, p) => len + SPRITES[`${p.sheet}.lit`].w, (t.parts.length - 1) * SCENE.cars.fline.gap));
+  assert.equal(t.seg.to, stops(W + 100, slots([a]).get(a.address), t.len, SCENE.center.tower).yard);
 });
 
 test("train names prefer session, pane, named tab, telling title, then program", () => {

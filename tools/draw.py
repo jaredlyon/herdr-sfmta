@@ -247,120 +247,421 @@ def emu(body, stripe, state, nose, bellows=False, panto=False, lift=(0, 0), spin
     return c
 
 
-def cablecar(state, lift=0, spin=False):
+def cable(body, roof, **kw):
+    """A cable car paint: body panels and roof. Optional: upper (the band the windows sit in), sash (window frames),
+    deck (clerestory), rocker (the strip along the bottom), post (the open section's posts), front (the dash at the
+    grip end, for the 'White Front' cars), line (the pinstripe; None for none)."""
+    return {"body": body, "roof": roof, "upper": body, "sash": "#c9a45a", "deck": "#d9c79c", "rocker": tone(body, .72),
+            "post": tone(body, .72), "front": None, "line": "#f2c14e", **kw}
+
+
+GREEN_CC, TAN, GREY_CC = "#1f4d36", "#b08a48", "#c3c8cf"
+# Every paint the Powell cars wear, and the two California Street paints, by what each recalls. No lettering.
+CABLE = {
+    "powell": cable("#8a2529", TAN, rocker="#cfe0ee"),                                      # today's standard maroon
+    "powell-1888": cable("#74202a", TAN, rocker="#f3ead0", deck="#c9a45a", post="#c9a45a"),  # car 1
+    "powell-green": cable(GREEN_CC, TAN, rocker="#f3ead0", line="#f2c14e"),                  # car 3, Muni 1960 to 1982
+    "municipal": cable(GREEN_CC, GREY_CC, rocker="#f3ead0", deck="#aab0ba", line=None),      # cars 8 and 26
+    "white-front": cable(GREEN_CC, GREY_CC, upper="#f4f1e6", sash="#c4262b", deck="#aab0ba", front="#f4f6fa", line=None),   # car 9
+    "sacramento-clay": cable("#a8232a", "#e3d2a8", upper="#f3ead0", rocker="#f3ead0", deck="#c9b48a"),   # car 11
+    "white-front-late": cable(GREEN_CC, GREY_CC, sash=GREEN_CC, deck=GREEN_CC, front="#f4f6fa"),         # car 12
+    "united-green": cable(GREEN_CC, "#c4262b", sash="#c4262b", deck="#a8232a"),              # car 13
+    "powell-mason": cable("#ffd91f", "#c4262b", rocker="#f3ead0", deck="#ffd91f", post="#c9a21a", line="#c4262b"),   # car 15
+    "powell-blue": cable("#1d4f9c", TAN, upper="#ffd95a", sash="#ffd95a", post="#ffd95a", line="#ffd95a"),          # car 16
+    "market-street": cable(GREEN_CC, GREY_CC, sash="#c4262b", deck="#8e96a2"),               # car 18
+    "united-red": cable("#d8362b", GREY_CC, rocker="#f3ead0", deck="#b3262b"),               # car 25
+    "california": cable("#8a2529", TAN, rocker="#cfe0ee"),                                  # California Street cars
+    "california-green": cable(GREEN_CC, GREY_CC, upper="#f3ead0", rocker="#f3ead0", deck="#aab0ba", line=None),   # car 55
+}
+
+
+def _cable_body(c, R, L, p, x0, w, state):
+    """Roofless body from x0, w wide: upper band, body panel, rocker and pinstripe."""
+    R(x0, 6, w, 6, p["upper"]); R(x0, 6, w, 1, tone(p["upper"], 1.12))
+    R(x0, 12, w, 5, p["body"]); R(x0, 12, w, 1, tone(p["body"], 1.25)); R(x0, 16, w, 1, p["rocker"])
+
+
+def _cable_open(R, L, p, x0, n, state):
+    """An open section from x0: n bays of 6 px with benches, lit from inside when the car is lit."""
+    glow = state != "dark"
+    R(x0 + 1, 7, n * 6 - 1, 5, L["win"] if glow else "#33283a"); R(x0 + 1, 7, n * 6 - 1, 1, L["hi"] if glow else "#33283a")
+    R(x0 + 3, 10, n * 6 - 5, 2, "#7a5a33"); R(x0 + 3, 10, n * 6 - 5, 1, "#a07a48")
+    for k in range(n + 1):
+        R(x0 + k * 6, 6, 1, 11, p["post"])
+
+
+def _cable_wheels(c, xs, x0, x1, spin):
+    c.rect(x0, 18, x1 - x0, 1, "#3a4258")
+    for bx in xs:
+        c.ell(bx, 20.8, 2.1, 2.1, "#59627c"); c.px(*((bx, 21) if spin else (bx - 1, 20)), "#aab3c7")
+
+
+def cablecar(state, lift=0, spin=False, pal=None):
     """Powell car: enclosed rear saloon, open front section with posts and benches, clerestory roof."""
-    L = OFF if state == "dark" else LIT
+    L, p = OFF if state == "dark" else LIT, pal or CABLE["powell"]
     c = Cv(62, 24)
     R = lambda x, y, w, h, col: c.rect(x, y + 1 - lift, w, h, col)
-    R(10, 1, 40, 2, "#d9c79c"); R(12, 1, 36, 1, "#f3e3c0")            # clerestory
-    R(3, 3, 54, 3, "#7a5a33"); R(3, 3, 54, 1, "#a07a48")              # roof
-    R(5, 6, 50, 6, "#f3e3c0"); R(5, 6, 50, 1, "#fff6dc")              # cream upper band
-    R(5, 12, 50, 5, "#9c2b2e"); R(5, 12, 50, 1, "#c2413f"); R(5, 16, 50, 1, "#6f1d22")
+    R(10, 1, 40, 2, p["deck"]); R(12, 1, 36, 1, tone(p["deck"], 1.12))  # clerestory
+    R(3, 3, 54, 3, p["roof"]); R(3, 3, 54, 1, tone(p["roof"], 1.22))
+    _cable_body(c, R, L, p, 5, 50, state)
+    R(11, 7, 18, 4, p["sash"])
     for wx in (12, 18, 24):                                            # saloon windows
         R(wx, 7, 4, 4, L["win"]); R(wx, 7, 4, 1, L["hi"])
     if state == "open":                                                # rear door
         R(6, 7, 4, 10, DOOR); R(6, 7, 4, 1, DOOR_HI)
     else:
-        R(6, 7, 4, 10, "#8a2529"); R(7, 8, 2, 3, L["win"])
-    R(31, 7, 23, 5, L["win"] if state != "dark" else "#33283a")        # open section
-    R(31, 7, 23, 1, L["hi"] if state != "dark" else "#33283a")
-    R(33, 10, 19, 2, "#7a5a33"); R(33, 10, 19, 1, "#a07a48")           # bench backs
-    for post in (30, 36, 42, 48, 54):
-        R(post, 6, 1, 11, "#6f1d22")
-    R(4, 13, 52, 1, "#f2c14e")                                         # gold pinstripe
+        R(6, 7, 4, 10, tone(p["body"], .88)); R(7, 8, 2, 3, L["win"])
+    _cable_open(R, L, p, 30, 4, state)
+    if p["front"]:
+        R(49, 12, 6, 4, p["front"])
+    if p["line"]:
+        R(4, 13, 52, 1, p["line"])
     R(57, 9, 2, 2, L["head"]); R(29, 0, 3, 1, "#f2c14e")               # headlamp, roof bell
-    c.rect(2, 18, 56, 1, "#3a4258"); c.rect(1, 19, 3, 1, "#3a4258"); c.rect(56, 19, 3, 1, "#3a4258")
-    for bx in (12, 18, 42, 48):
-        c.ell(bx, 20.8, 2.1, 2.1, "#59627c"); c.px(*((bx, 21) if spin else (bx - 1, 20)), "#aab3c7")
+    c.rect(1, 19, 3, 1, "#3a4258"); c.rect(56, 19, 3, 1, "#3a4258")
+    _cable_wheels(c, (12, 18, 42, 48), 2, 58, spin)
     return c.outline()
 
 
-def trailer(state, lift=0, spin=False):
+def calcar(state, lift=0, spin=False, pal=None):
+    """California Street car: longer and double-ended, an enclosed saloon between two open sections."""
+    L, p = OFF if state == "dark" else LIT, pal or CABLE["california"]
+    c = Cv(80, 24)
+    R = lambda x, y, w, h, col: c.rect(x, y + 1 - lift, w, h, col)
+    R(14, 1, 50, 2, p["deck"]); R(16, 1, 46, 1, tone(p["deck"], 1.12))
+    R(3, 3, 72, 3, p["roof"]); R(3, 3, 72, 1, tone(p["roof"], 1.22))
+    _cable_body(c, R, L, p, 5, 68, state)
+    R(28, 7, 23, 4, p["sash"])
+    for wx in (29, 35, 41, 47):
+        R(wx, 7, 3 if wx == 47 else 4, 4, L["win"]); R(wx, 7, 3 if wx == 47 else 4, 1, L["hi"])
+    _cable_open(R, L, p, 6, 3, state); _cable_open(R, L, p, 54, 3, state)
+    if state == "open":
+        R(25, 7, 3, 10, DOOR); R(25, 7, 3, 1, DOOR_HI)
+    if p["line"]:
+        R(4, 13, 70, 1, p["line"])
+    R(75, 9, 2, 2, L["head"]); R(38, 0, 3, 1, "#f2c14e")
+    c.rect(1, 19, 3, 1, "#3a4258"); c.rect(74, 19, 3, 1, "#3a4258")
+    _cable_wheels(c, (13, 19, 59, 65), 2, 76, spin)
+    return c.outline()
+
+
+def trailer(state, lift=0, spin=False, pal=None):
     """Cable-car trailer: the small enclosed four-wheel passenger car a grip car ('dummy') towed, 1873 to 1929."""
-    L = OFF if state == "dark" else LIT
+    L, p = OFF if state == "dark" else LIT, pal or CABLE["powell"]
     c = Cv(44, 24)
     R = lambda x, y, w, h, col: c.rect(x, y + 1 - lift, w, h, col)
-    R(9, 1, 22, 2, "#d9c79c"); R(11, 1, 18, 1, "#f3e3c0")             # clerestory
-    R(2, 3, 36, 3, "#7a5a33"); R(2, 3, 36, 1, "#a07a48")              # roof
-    R(4, 6, 32, 6, "#f3e3c0"); R(4, 6, 32, 1, "#fff6dc")              # cream upper band
-    R(4, 12, 32, 5, "#9c2b2e"); R(4, 12, 32, 1, "#c2413f"); R(4, 16, 32, 1, "#6f1d22")
+    R(9, 1, 22, 2, p["deck"]); R(11, 1, 18, 1, tone(p["deck"], 1.12))  # clerestory
+    R(2, 3, 36, 3, p["roof"]); R(2, 3, 36, 1, tone(p["roof"], 1.22))
+    _cable_body(c, R, L, p, 4, 32, state)
+    R(10, 7, 21, 4, p["sash"])
     for wx in (11, 16, 21, 26):
-        R(wx, 7, 4, 4, L["win"]); R(wx, 7, 4, 1, L["hi"]); R(wx - 1, 7, 1, 4, "#d9c79c")
-    R(30, 7, 1, 4, "#d9c79c")
+        R(wx, 7, 4, 4, L["win"]); R(wx, 7, 4, 1, L["hi"])
     for dx in (5, 31):                                                 # a door on each end platform; the rear one opens
         if state == "open" and dx == 5:
             R(dx, 7, 4, 10, DOOR); R(dx, 7, 4, 1, DOOR_HI)
         else:
-            R(dx, 7, 4, 10, "#8a2529"); R(dx + 1, 8, 2, 3, L["win"])
-    R(3, 13, 34, 1, "#f2c14e")                                         # gold pinstripe
-    c.rect(2, 18, 36, 1, "#3a4258"); c.rect(1, 19, 2, 1, "#3a4258")
+            R(dx, 7, 4, 10, tone(p["body"], .88)); R(dx + 1, 8, 2, 3, L["win"])
+    if p["line"]:
+        R(3, 13, 34, 1, p["line"])
+    c.rect(1, 19, 2, 1, "#3a4258")
     c.rect(38, 19, 5, 1, "#3a4258")                                    # drawbar to the car in front
-    for bx in (11, 29):
-        c.ell(bx, 20.8, 2.1, 2.1, "#59627c"); c.px(*((bx, 21) if spin else (bx - 1, 20)), "#aab3c7")
+    _cable_wheels(c, (11, 29), 2, 38, spin)
     return c.outline()
 
 
-# F-line paint schemes: lower body, its shade, upper body, door, belt rail, nose wing (None = no wing), roof, roof
-# highlight, roof vent. The lead is Muni's green and cream; the rest follow it when an agent has helpers. No lettering.
+def paint(lo, up, belt, roof, **kw):
+    """A PCC paint scheme: lower body, upper body (it shows at both ends), the belt rail under the windows, roof.
+    Optional: skirt (the bottom rows), door, dlow (a door's lower panel), wing (a colour, or (colour, points)), frame
+    (the window band; glass by default), top (the letterboard row above the windows), stripes ((colour, row,
+    height), ...) across the lower body, wheel."""
+    p = {"lo": lo, "up": up, "belt": belt, "roof": roof, "skirt": tone(lo, .78), "door": tone(up, .88), "wing": None,
+         "frame": "#22304a", "top": up, "stripes": (), "wheel": "#4a5268", "roof_hi": tone(roof, 1.12), "vent": tone(roof, .8), **kw}
+    p.setdefault("dlow", p["skirt"])
+    return p
+
+
+CREAM, SILVER = "#f6ecd0", "#d5d9de"
+NOSE = [(60, 13), (84, 13), (84, 15), (74, 18), (66, 15)]              # the feathered wing at the nose
+# Every PCC paint scheme of the F-line fleet, by the city or company it recalls. Colours by eye; no lettering.
 PCC = {
-    "fline":        ("#2f8f5b", "#1f6a41", "#f6ecd0", "#d9cba6", "#d9423a", "#f6ecd0", "#9fb3a6", "#c6d4c9", "#7d9186"),
-    "fline-blue":   ("#1d4f9c", "#143a78", "#ffd95a", "#e0b940", "#ffd95a", None, "#f0d060", "#fbe89a", "#c9a93e"),      # Muni blue and gold (1010)
-    "fline-orange": ("#f28c28", "#c96a1c", "#fbf0c8", "#e0d3a8", "#7a2a2e", None, "#d8dbe0", "#f1f3f6", "#aab0ba"),      # Boston Elevated (1059)
-    "fline-yellow": ("#ffd23f", "#e0ae2c", "#ffdc5c", "#e6bd36", "#2f6b3f", None, "#c9cdd3", "#e6e9ee", "#9aa0aa"),      # Cincinnati (1057)
-    "fline-red":    ("#d8362b", "#a82620", "#e04a3a", "#b8302a", "#f28c28", "#f28c28", "#c9cdd3", "#e6e9ee", "#9aa0aa"), # Pacific Electric (1061)
+    "muni": paint("#2f8f5b", CREAM, "#d9423a", "#9fb3a6", skirt="#1f6a41", door="#d9cba6", wing=CREAM, top=None,
+                  roof_hi="#c6d4c9", vent="#7d9186"),                                      # Muni "Wings" (1006, 1008, 1040)
+    "red-arrow": paint("#8a1c1f", CREAM, "#6e1418", "#4d4f57", top="#8a1c1f", wing=(CREAM, [(76, 13), (84, 13), (84, 16), (79, 18)])),   # 1007
+    "dallas": paint("#e0352c", CREAM, CREAM, "#c9cdd3", skirt=CREAM, dlow="#b8302a",
+                    wing=(CREAM, [(56, 13), (84, 13), (84, 15), (72, 15), (72, 17), (62, 17), (62, 15), (56, 15)])),      # 1009
+    "muni-blue": paint("#1d4f9c", "#ffd95a", "#ffd95a", "#f0d060", skirt="#143a78", door="#e0b940", roof_hi="#fbe89a", vent="#c9a93e"),  # 1010
+    "zip-stripe": paint("#1f5238", "#f4f1e6", "#1f5238", "#f5c228", frame="#1f5238", top="#1f5238", door="#2a6a4a",
+                        wing=("#f4f1e6", [(30, 19), (58, 15), (84, 13), (84, 15), (60, 17), (30, 20)])),                  # 1011
+    "illinois": paint("#1f7a48", CREAM, CREAM, "#d5d9de", top="#1f7a48"),                  # 1015
+    "st-louis": paint("#c4262b", CREAM, "#9c1c22", "#e6e9ee", top="#c4262b"),              # 1050
+    "muni-simple": paint("#1f5a3a", CREAM, "#1f5a3a", "#1f5a3a", frame="#1f5a3a", top=CREAM, door="#2a6a4a",
+                         stripes=(("#f6ecd0", 14, 2),), roof_hi="#2f7450", vent="#17452c"),  # 1051
+    "los-angeles": paint("#f29a1f", "#ffd84a", "#9aa0aa", "#ffd84a", door="#e6bd36", stripes=(("#9aa0aa", 17, 1),)),      # 1052
+    "brooklyn": paint("#4f8f8c", "#b5bec8", "#c9d1d9", "#aeb8c2", frame="#3d7471", top="#b5bec8", door="#447f7c"),        # 1053
+    "philadelphia": paint("#17613c", CREAM, "#d9423a", "#f0e6c8"),                         # 1055
+    "kansas-city": paint(CREAM, CREAM, "#2a2a2e", "#2a2a2e", skirt="#e3d7b6", roof_hi="#f6ecd0", vent="#4a4a50",
+                         wing=("#2a2a2e", [(44, 16), (62, 14), (84, 14), (84, 15), (74, 18), (44, 19)])),                 # 1056
+    "cincinnati": paint("#ffd23f", "#ffdc5c", "#2f6b3f", "#e6e9ee", skirt="#e0ae2c", door="#e6bd36", stripes=(("#2f6b3f", 16, 1),)),  # 1057
+    "chicago": paint("#74c2a8", CREAM, "#f28c28", "#f0e6c8"),                              # 1058 "Green Hornet"
+    "boston": paint("#f28c28", "#fbf0c8", "#7a2a2e", "#d8dbe0", skirt="#c96a1c", door="#e0d3a8"),                         # 1059
+    "philadelphia-silver": paint("#b9c0c9", CREAM, "#1f5fbf", "#b9c0c9", stripes=(("#1f5fbf", 17, 1),), roof_hi="#1f5fbf"),  # 1060
+    "pacific-electric": paint("#d8362b", "#e04a3a", "#f28c28", "#c9cdd3", skirt="#f28c28", door="#b8302a", dlow="#a82620",
+                              frame="#a82620", top="#d8362b", wing="#f28c28"),              # 1061
+    "pittsburgh": paint("#c4262b", CREAM, "#f6ecd0", "#f0e6c8", top="#c4262b", skirt="#8e96a2", dlow="#9c1c22"),          # 1062
+    "baltimore": paint("#16808a", CREAM, "#f28c28", "#e8e2cc"),                            # 1063
+    "newark": paint("#a9b0ba", "#f4f6fa", "#1f3f7a", "#a9b0ba", wheel="#b3262b"),          # 1070
+    "twin-cities": paint("#ffe021", "#ffe021", "#e0c010", "#1f5a3a", skirt="#1f5a3a", door="#e6c81c", dlow="#e0c010",
+                         roof_hi="#2f7450"),                                              # 1071
+    "mexico-city": paint("#f3ead0", CREAM, "#f3ead0", "#f4f6fa", skirt="#1f5a3a", dlow="#d9cba6", stripes=(("#e2533a", 16, 1),)),  # 1072
+    "el-paso": paint("#cfe0d2", "#cfe0d2", "#d9423a", "#f4f6fa", door="#b8ccbc", stripes=(("#d9423a", 17, 1),)),          # 1073
+    "toronto": paint("#8c1414", CREAM, CREAM, "#f0e6c8", top="#8c1414"),                   # 1074
+    "cleveland": paint("#c9a878", CREAM, "#7a4a2a", "#f0e6c8", skirt="#e8822a", dlow="#a88a5e", top="#e8822a"),           # 1075
+    "washington": paint("#bfe3e0", "#bfe3e0", "#e2533a", "#f4f6fa", skirt="#1f9aa5", door="#a5cfcb", dlow="#1f9aa5",
+                        wing=("#1f9aa5", [(30, 16), (56, 16), (56, 14), (84, 14), (84, 20), (30, 20)])),                  # 1076
+    "birmingham": paint("#0f3f4a", CREAM, "#e0244a", "#f0e6c8", stripes=(("#e0244a", 13, 2),)),                           # 1077
+    "san-diego": paint("#c9d8a8", CREAM, "#3f6a3a", "#a8875a", door="#b5c492"),            # 1078
+    "detroit": paint("#f3e6c4", CREAM, "#d9532a", "#f4f6fa", skirt="#d9532a", dlow="#d9cba6"),                            # 1079
+    "la-transit": paint("#f29a1f", "#7a9a80", "#9aa0aa", "#e6e9ee", frame="#5f7f66", top="#7a9a80", door="#6a8a70", dlow="#c97a14"),  # 1080
 }
 
 
-def pcc(state, lift=0, spin=False, pal=PCC["fline"]):
-    """F-line PCC streamliner: Muni green and cream by default (red belt rail, cream wing at the nose), trolley pole."""
-    L = OFF if state == "dark" else LIT
+def pcc(state, lift=0, spin=False, pal=None):
+    """F-line PCC streamliner in one of the PCC paints (Muni green and cream by default), trolley pole up."""
+    L, p = OFF if state == "dark" else LIT, pal or PCC["muni"]
     c = Cv(86, 26)                                                    # the body; wheels are added below
-    G, GD, U, UD, BELT, WING, ROOF, ROOF_HI, VENT = pal
-    c.ell(11.5, 13, 9, 7.5, U); c.ell(74.5, 13, 9.5, 7.5, U); c.rect(11, 6, 64, 14, U)
-    c.ell(16, 6.5, 10, 3.2, ROOF); c.ell(70, 6.5, 10, 3.2, ROOF); c.rect(16, 3, 54, 4, ROOF); c.rect(18, 3, 50, 1, ROOF_HI)
-    for y in range(13, 21):
+    G, GD, U, BODY = p["lo"], p["skirt"], p["up"], "#010203"
+    # a rounded box, as the real car is in profile: blunt nose with a raked windscreen, upright rounded tail, domed roof
+    c.poly([(5, 6), (77, 6), (81, 8), (83, 11), (84, 14), (84, 18), (82, 20), (4, 20), (2, 18), (2, 10), (3, 7)], BODY)
+    c.poly([(6, 7), (9, 5), (14, 4), (22, 3), (64, 3), (72, 4), (77, 6), (78, 7)], p["roof"]); c.rect(22, 3, 42, 1, p["roof_hi"])
+    for y in range(26):
         for x in range(86):
-            if c.get(x, y) == U:
-                c.px(x, y, G if y < 18 else GD)
-    c.rect(4, 12, 78, 1, BELT)
-    if WING:
-        c.poly([(60, 13), (84, 13), (84, 15), (74, 18), (66, 15)], WING)
-    c.rect(9, 7, 60, 5, "#22304a")
+            if c.get(x, y) == BODY:
+                c.px(x, y, U if y < 13 else G if y < 18 else GD)
+    for col, y, h in p["stripes"]:
+        c.rect(4, y, 78, h, col, {G, GD})
+    c.rect(4, 12, 78, 1, p["belt"])
+    if p["wing"]:
+        col, pts = p["wing"] if isinstance(p["wing"], tuple) else (p["wing"], NOSE)
+        c.poly(pts, col, {G, GD, *(s[0] for s in p["stripes"])})
+    c.rect(9, 7, 60, 5, p["frame"])
+    if p["top"]:
+        c.rect(9, 7, 60, 1, p["top"])
     for wx in list(range(10, 34, 6)) + list(range(44, 62, 6)):
         c.rect(wx, 8, 5, 4, L["win"]); c.rect(wx, 8, 5, 1, L["hi"])
     for dx in (35, 64):
         if state == "open":
             c.rect(dx, 7, 8, 12, DOOR); c.rect(dx, 7, 8, 1, DOOR_HI)
         else:
-            c.rect(dx, 7, 8, 12, UD); c.rect(dx + 1, 8, 2, 5, L["win"]); c.rect(dx + 5, 8, 2, 5, L["win"])
-            c.rect(dx + 4, 7, 1, 12, "#8d8468"); c.rect(dx, 13, 8, 6, GD)
-    c.poly([(74, 8), (79, 8), (82, 12), (74, 12)], "#22304a"); c.rect(75, 9, 2, 1, "#7fd8f5")
-    c.rect(3, 8, 3, 4, "#22304a")
-    c.ell(83, 15.5, 1.5, 1.5, L["head"])
+            c.rect(dx, 7, 8, 12, p["door"]); c.rect(dx + 1, 8, 2, 5, L["win"]); c.rect(dx + 5, 8, 2, 5, L["win"])
+            c.rect(dx + 4, 7, 1, 12, "#8d8468"); c.rect(dx, 13, 8, 6, p["dlow"])
+    c.poly([(75, 8), (79, 8), (83, 12), (75, 12)], "#22304a"); c.rect(76, 9, 2, 1, "#7fd8f5")
+    c.rect(3, 8, 4, 4, "#22304a")
+    c.rect(84, 15, 1, 2, L["head"])
     c.rect(80, 19, 5, 1, "#c8d0de"); c.rect(1, 19, 4, 1, "#c8d0de")
     c.line(34, 3, 8, 0, "#4a5268"); c.rect(6, 0, 3, 1, "#8e96aa"); c.rect(33, 2, 3, 1, "#4a5268")
-    c.rect(44, 1, 8, 2, VENT)
+    c.rect(46, 1, 18, 2, p["vent"]); c.rect(47, 1, 16, 1, tone(p["vent"], 1.15))   # the roof monitor
     car = Cv(86, 27)
     car.blit(c, 0, 1 - lift)
     car.rect(8, 21, 68, 1, "#2a3040")
     for bx in (16, 23, 62, 69):
+        car.ell(bx + .5, 22.5, 2.5, 2.5, p["wheel"]); car.px(*((bx + 1, 23) if spin else (bx, 22)), "#aab3c7")
+    return car.outline()
+
+
+# ---- one-off cars of the F-line fleet: rarer than the PCCs. Same wheel line, their own shapes and lengths.
+
+def _car(body, lift, spin, x0, x1, wheels):
+    """Sets a 26-row body on its underframe and wheels (the body bobs by `lift`, the wheels do not)."""
+    car = Cv(body.w, 27)
+    car.blit(body, 0, 1 - lift)
+    car.rect(x0, 21, x1 - x0, 1, "#2a3040")
+    for bx in wheels:
         car.ell(bx + .5, 22.5, 2.5, 2.5, "#4a5268"); car.px(*((bx + 1, 23) if spin else (bx, 22)), "#aab3c7")
     return car.outline()
 
 
+def _pole(c, x, y, tip):
+    c.line(x, y, tip, 0, "#4a5268"); c.rect(tip - 2, 0, 3, 1, "#8e96aa")
+
+
+MILAN = {"orange": ("#f28c1f", "#f28c1f"), "green": ("#63a552", "#2f6b3f"), "yellow": ("#f7c52b", "#f4f1e6")}
+
+
+def milan(state, lift=0, spin=False, pal=MILAN["orange"]):
+    """Milan 'Peter Witt' tram of 1928: tall and straight-sided, wood-framed windows, three sets of doors."""
+    L, (lo, up), WOOD = OFF if state == "dark" else LIT, pal, "#7a4a2a"
+    c = Cv(82, 26)
+    c.rect(6, 3, 70, 1, "#aab0ba"); c.rect(4, 4, 74, 2, "#8e96a2")
+    c.rect(3, 6, 76, 7, up); c.rect(3, 13, 76, 7, lo); c.rect(3, 12, 76, 1, tone(lo, .82)); c.rect(3, 19, 76, 1, tone(lo, .75))
+    for x0, n in ((14, 4), (49, 3)):
+        c.rect(x0 - 1, 7, n * 6 + 1, 5, WOOD)
+        for k in range(n):
+            c.rect(x0 + k * 6, 8, 5, 4, L["win"]); c.rect(x0 + k * 6, 8, 5, 1, L["hi"])
+    for dx, w in ((5, 7), (39, 8), (68, 8)):
+        if state == "open" and dx == 39:
+            c.rect(dx, 7, w, 12, DOOR); c.rect(dx, 7, w, 1, DOOR_HI)
+        else:
+            c.rect(dx, 7, w, 12, WOOD)
+            for px in (dx + 1, dx + w - 3):
+                c.rect(px, 8, 2, 9, L["win"])
+    c.rect(79, 14, 1, 2, L["head"]); c.rect(79, 19, 3, 1, "#c8d0de"); c.rect(0, 19, 3, 1, "#c8d0de")
+    _pole(c, 42, 3, 14)
+    return _car(c, lift, spin, 8, 74, (13, 20, 60, 67))
+
+
+def orleans(state, lift=0, spin=False):
+    """New Orleans 952: long olive-green car, arched cream roof, a row of narrow red-sashed windows, end doors."""
+    L, OLIVE, SASH, ROOF = OFF if state == "dark" else LIT, "#5d6e3c", "#8a3a2a", "#e8e2cc"
+    c = Cv(86, 26)
+    c.ell(43, 6.8, 39, 3.9, ROOF); c.rect(12, 3, 62, 1, "#f4f0e0")
+    c.rect(4, 6, 78, 14, OLIVE); c.rect(4, 12, 78, 1, tone(OLIVE, 1.25)); c.rect(4, 19, 78, 1, tone(OLIVE, .72))
+    c.rect(12, 7, 62, 5, SASH)
+    for wx in range(13, 73, 4):
+        c.rect(wx, 8, 3, 4, L["win"]); c.rect(wx, 8, 3, 1, L["hi"])
+    for dx in (5, 75):
+        if state == "open" and dx == 75:
+            c.rect(dx, 7, 6, 12, DOOR); c.rect(dx, 7, 6, 1, DOOR_HI)
+        else:
+            c.rect(dx, 7, 6, 12, SASH); c.rect(dx + 1, 8, 2, 6, L["win"]); c.rect(dx + 3, 8, 2, 6, L["win"])
+    c.rect(82, 10, 2, 2, L["head"]); c.rect(82, 19, 3, 1, "#c8d0de"); c.rect(1, 19, 3, 1, "#c8d0de")
+    _pole(c, 44, 3, 16)
+    return _car(c, lift, spin, 8, 78, (13, 20, 64, 71))
+
+
+def melbourne(state, lift=0, spin=False):
+    """Melbourne W2: two green and cream saloons either side of a low, open centre section."""
+    L, GREEN, CR, ROOF, WOOD = OFF if state == "dark" else LIT, "#1f7a48", "#f3ead0", "#c9b48a", "#6b4a2e"
+    c = Cv(86, 26)
+    c.rect(5, 3, 76, 1, tone(ROOF, 1.12)); c.rect(3, 4, 80, 2, ROOF); c.rect(3, 6, 80, 1, GREEN)
+    for x0 in (4, 55):
+        c.rect(x0, 7, 27, 6, CR); c.rect(x0, 13, 27, 7, GREEN); c.rect(x0, 13, 27, 1, "#f2c14e"); c.rect(x0, 19, 27, 1, tone(GREEN, .75))
+        for wx in range(x0 + 2, x0 + 24, 6):
+            c.rect(wx, 8, 5, 4, L["win"]); c.rect(wx, 8, 5, 1, L["hi"])
+    glow = state != "dark"
+    c.rect(31, 7, 24, 9, L["win"] if glow else "#2c2a33"); c.rect(31, 7, 24, 1, L["hi"] if glow else "#2c2a33")
+    c.rect(33, 12, 20, 2, WOOD); c.rect(33, 12, 20, 1, tone(WOOD, 1.3))           # bench backs
+    c.rect(31, 16, 24, 5, tone(GREEN, .88)); c.rect(31, 20, 24, 1, tone(GREEN, .7))  # the drop centre's low side
+    for post in (31, 37, 43, 49, 54):
+        c.rect(post, 7, 1, 9, CR)
+    if state == "open":
+        c.rect(38, 13, 5, 8, DOOR); c.rect(38, 13, 5, 1, DOOR_HI)
+    c.rect(83, 14, 1, 2, L["head"]); c.rect(83, 19, 3, 1, "#c8d0de"); c.rect(0, 19, 3, 1, "#c8d0de")
+    _pole(c, 44, 3, 16)
+    return _car(c, lift, spin, 8, 78, (12, 19, 66, 73))
+
+
+def car1(state, lift=0, spin=False):
+    """Muni Car 1 of 1912: grey, red roof and window sash, enclosed centre with an open, gated section at each end."""
+    L, GREY, RED1, SASH = OFF if state == "dark" else LIT, "#aeb2b8", "#c4262b", "#a8232a"
+    c = Cv(86, 26)
+    c.rect(16, 2, 54, 2, tone(RED1, .82)); c.rect(18, 2, 50, 1, RED1)
+    c.rect(4, 4, 78, 2, RED1); c.rect(6, 4, 74, 1, tone(RED1, 1.18))
+    c.rect(5, 6, 76, 14, GREY); c.rect(5, 19, 76, 1, tone(GREY, .75))
+    c.rect(22, 7, 42, 6, SASH)
+    for wx in range(23, 62, 5):
+        c.rect(wx, 8, 4, 4, L["win"]); c.rect(wx, 8, 4, 1, L["hi"])
+    c.rect(22, 13, 42, 1, "#f2c14e")
+    glow = state != "dark"
+    for x0 in (6, 64):                                                 # open ends: posts above, lattice gates below
+        c.rect(x0, 7, 16, 6, L["win"] if glow else "#33303a"); c.rect(x0, 7, 16, 1, L["hi"] if glow else "#33303a")
+        for post in range(x0, x0 + 17, 5):
+            c.rect(post, 7, 1, 6, GREY)
+        for y in range(13, 19):
+            for x in range(x0, x0 + 16):
+                if (x + y) % 2:
+                    c.px(x, y, "#6f747c")
+    if state == "open":
+        c.rect(69, 7, 5, 12, DOOR); c.rect(69, 7, 5, 1, DOOR_HI)
+    c.rect(81, 10, 2, 2, L["head"]); c.rect(81, 19, 4, 1, "#c8d0de"); c.rect(1, 19, 4, 1, "#c8d0de")
+    _pole(c, 44, 2, 18)
+    return _car(c, lift, spin, 8, 78, (13, 20, 64, 71))
+
+
+def boat(state, lift=0, spin=False, trim="#1f7a48"):
+    """Blackpool 'boat' tram of 1934: an open cream hull with swept-up ends, no roof, a central arch carrying the
+    trolley pole, and strings of coloured bulbs to bow and stern (glow colours, so they stay bright at night)."""
+    L, HULL = OFF if state == "dark" else LIT, "#f3ead0"
+    c = Cv(78, 26)
+    c.poly([(2, 10), (8, 13), (70, 13), (76, 10), (76, 14), (73, 20), (5, 20), (2, 14)], HULL)
+    c.poly([(2, 10), (8, 13), (70, 13), (76, 10), (76, 12), (70, 15), (8, 15), (2, 12)], trim)   # the rim
+    c.rect(6, 18, 67, 1, trim); c.rect(6, 19, 67, 1, tone(HULL, .8))
+    c.rect(11, 11, 56, 1, "#c9cdd3")                                   # hand rail on its posts
+    for post in range(11, 68, 7):
+        c.rect(post, 11, 1, 2, "#8e96a2")
+    c.rect(33, 3, 12, 11, trim); c.rect(35, 2, 8, 1, trim)             # the arch
+    for y in range(6, 13):
+        for x in range(36, 42):
+            c.p[y][x] = None
+    if state == "open":
+        c.rect(47, 13, 5, 7, DOOR); c.rect(47, 13, 5, 1, DOOR_HI)
+    c.rect(76, 15, 1, 2, L["head"])
+    car = _car(c, lift, spin, 10, 68, (14, 21, 56, 63))
+    dy, bulbs = 1 - lift, (GOLD, RED, GREEN, BLUE)                     # drawn after the outline: thin wires, not blobs
+    car.line(39, 1 + dy, 18, 0, "#4a5268"); car.rect(16, 0, 3, 1, "#8e96aa")
+    for side in (-1, 1):                                               # festoons sag from the arch to each end
+        for i in range(1, 30):
+            x, y = 39 + side * (6 + i), round(2 + 7 * (i / 29) ** 1.5) + dy
+            car.px(x, y, (bulbs[(i // 4 + (side > 0)) % 4] if state != "dark" else "#6b7280") if i % 4 == 2 else "#4a5268")
+    return car
+
+
+ONEOFF = {                                                             # pin name: (generator, weight)
+    "milan-orange": (lambda s, lift=0, spin=False: milan(s, lift, spin, MILAN["orange"]), 80),
+    "milan-green": (lambda s, lift=0, spin=False: milan(s, lift, spin, MILAN["green"]), 80),
+    "milan-yellow": (lambda s, lift=0, spin=False: milan(s, lift, spin, MILAN["yellow"]), 80),
+    "new-orleans": (orleans, 120), "melbourne": (melbourne, 120), "car-1": (car1, 120),
+    "boat": (boat, 30), "boat-red": (lambda s, lift=0, spin=False: boat(s, lift, spin, "#b3262b"), 30),
+}
+RECALLS = {                                                            # pin name: what the paint recalls (appendix sheet)
+    "muni": "San Francisco Muni 'Wings', 1948", "red-arrow": "Philadelphia Suburban 'Red Arrow', 1949",
+    "dallas": "Dallas Railway & Terminal, 1945", "muni-blue": "San Francisco Muni blue and gold, 1939",
+    "zip-stripe": "Market Street Railway 'zip stripe', 1930s", "illinois": "Illinois Terminal Railroad, 1949",
+    "st-louis": "St. Louis Public Service, 1940s", "muni-simple": "San Francisco Muni simplified, 1963",
+    "los-angeles": "Los Angeles Railway, 1937", "brooklyn": "Brooklyn, 1946", "philadelphia": "Philadelphia Transportation, 1955",
+    "kansas-city": "Kansas City Public Service, 1941", "cincinnati": "Cincinnati Street Railway, 1939",
+    "chicago": "Chicago 'Green Hornet', 1940s", "boston": "Boston Elevated Railway, 1937",
+    "philadelphia-silver": "Philadelphia Rapid Transit, 1938", "pacific-electric": "Pacific Electric, Los Angeles, 1940",
+    "pittsburgh": "Pittsburgh Railways", "baltimore": "Baltimore Transit, 1930s", "newark": "Newark, Public Service, 1953",
+    "twin-cities": "Minneapolis-St. Paul, 1940s", "mexico-city": "Mexico City, 1947", "el-paso": "El Paso-Juarez, 1960s",
+    "toronto": "Toronto Transit Commission, 1938", "cleveland": "Cleveland Transit System, 1946",
+    "washington": "Washington, D.C. Transit, 1956", "birmingham": "Birmingham Electric, 1947",
+    "san-diego": "San Diego Electric Railway, 1937", "detroit": "Detroit Street Railways, 1947",
+    "la-transit": "Los Angeles Transit Lines, 1948",
+    "milan-orange": "Milan tram, orange, 1970s on", "milan-green": "Milan tram, two-tone green, 1930s",
+    "milan-yellow": "Milan tram, yellow and white, 1928", "new-orleans": "New Orleans car 952, 1923",
+    "melbourne": "Melbourne W2 tram, 1928", "car-1": "Muni Car 1, 1912", "boat": "Blackpool boat tram, green trim, 1934",
+    "boat-red": "Blackpool boat tram, red trim",
+    "powell": "Powell cars today, 1984 on", "powell-1888": "Powell Street Railway, 1888", "powell-green": "Muni green and cream, 1960",
+    "municipal": "Municipal Railway, 1946", "white-front": "Market Street Railway 'White Front', 1927",
+    "sacramento-clay": "Sacramento-Clay line red, 1893", "white-front-late": "Later 'White Front', 1937",
+    "united-green": "United Railroads green, 1907", "powell-mason": "Powell-Mason line yellow, 1893",
+    "powell-blue": "Muni blue and gold, 1944", "market-street": "Market Street Railway, 1921",
+    "united-red": "United Railroads red, 1903", "california": "California Street cars today",
+    "california-green": "California Street green and cream, 1956",
+}
+fline_sheet = lambda name: "fline" if name == "muni" else f"fline-{name}"
+cable_sheet = lambda name: "cablecar" if name == "powell" else f"cable-{name}"
+trailer_sheet = lambda name: "cable-trailer" if name == "powell" else f"cable-trailer-{name}"
+
+
 def trains():
+    used = {v for p in (*PCC.values(), *CABLE.values()) for v in p.values() if isinstance(v, str)} | {c for pal in MILAN.values() for c in pal}
+    clash = used & {*MANIFEST["glow"], *MANIFEST["swap"]}
+    assert not clash, f"paint colours that the build treats as lights: {clash}"
     bart = lambda body, stripe, nose, **kw: lambda s, lift=(0, 0), spin=False, **m: emu(body, stripe, s, nose, lift=lift, spin=spin, **kw, **m)
-    fleet = {                                                          # name: (generator, cars)
+    fleet = {                                                          # sheet: (generator, cars)
         "bart-classic": (bart(("#cdd3dd", "#eef1f6", "#a9b2c2"), ("#2f7de1", "#1f5fbf"), "slope"), 2),
         "bart-new": (bart(("#f4f6fa", "#ffffff", "#cfd6e2"), ("#2f7de1", "#35c2a0"), "mask"), 2),
-        "cablecar": (cablecar, 1),
-        "fline": (pcc, 1),
         "muni-red": (bart(("#c9ced8", "#e6e9ef", "#a2aaba"), ("#e2463f", "#b8332e"), "flat", bellows=True, panto=True), 2),
         "muni-orange": (bart(("#c9ced8", "#e6e9ef", "#a2aaba"), ("#f08a2e", "#c96a1c"), "flat", bellows=True, panto=True), 2),
-        "cable-trailer": (trailer, 1),
     }
-    for name in PCC:
-        fleet[name] = (lambda s, lift=0, spin=False, pal=PCC[name]: pcc(s, lift, spin, pal), 1)
+    for name, p in PCC.items():
+        fleet[fline_sheet(name)] = (lambda s, lift=0, spin=False, pal=p: pcc(s, lift, spin, pal), 1)
+    for name, (fn, _) in ONEOFF.items():
+        fleet[fline_sheet(name)] = (fn, 1)
+    for name, p in CABLE.items():
+        lead = calcar if name.startswith("california") else cablecar
+        fleet[cable_sheet(name)] = (lambda s, lift=0, spin=False, pal=p, fn=lead: fn(s, lift, spin, pal), 1)
+        fleet[trailer_sheet(name)] = (lambda s, lift=0, spin=False, pal=p: trailer(s, lift, spin, pal), 1)
     five = lambda fn, a, b, **m: [(s, fn(s, **m)) for s in STATES] + [("roll-a", fn("lit", a, False, **m)), ("roll-b", fn("lit", b, True, **m))]
     for name, (fn, cars) in fleet.items():                             # the cars of a two-car set bob out of step
         a, b = ((1, 0), (0, 1)) if cars == 2 else (1, 0)
@@ -1372,14 +1673,22 @@ def scene():
         "h": 125,
         "lines": [{"railY": y} for y in RAIL],
         "trains": [["bart-classic", "bart-new"], ["cablecar", "fline"], ["muni-red", "muni-orange"]],
-        # extra cars behind a lead, one per helper: car k is sheets[k % len(sheets)], `gap` art px behind the vehicle in front
+        # extra cars behind a lead, one per helper, `gap` art px behind the vehicle in front: car k is
+        # sheets[k % len(sheets)]; a streetcar is followed by other PCC paints and a cable car by its own trailer
         "cars": {
             "bart-classic": {"sheets": ["bart-classic-car"], "gap": 0},
             "bart-new": {"sheets": ["bart-new-car"], "gap": 0},
-            "cablecar": {"sheets": ["cable-trailer"], "gap": 0},
-            "fline": {"sheets": ["fline-blue", "fline-orange", "fline-yellow", "fline-red"], "gap": 3},
+            "cablecar": {"gap": 0},
+            "fline": {"gap": 3},
             "muni-red": {"sheets": ["muni-red-car"], "gap": 0},
             "muni-orange": {"sheets": ["muni-orange-car"], "gap": 0},
+        },
+        # the paints a streetcar or a cable car may wear: one is picked per agent run, by weight
+        "liveries": {
+            "fline": [{"name": n, "sheet": fline_sheet(n), "weight": 178, "recalls": RECALLS[n], "pcc": True} for n in PCC]
+                     + [{"name": n, "sheet": fline_sheet(n), "weight": w, "recalls": RECALLS[n], "pcc": False} for n, (_, w) in ONEOFF.items()],
+            "cablecar": [{"name": n, "sheet": cable_sheet(n), "weight": 60 if n.startswith("california") else 190,
+                          "recalls": RECALLS[n], "trailer": trailer_sheet(n)} for n in CABLE],
         },
         "center": {
             "tower": 8,

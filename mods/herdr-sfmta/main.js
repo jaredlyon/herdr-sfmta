@@ -12,10 +12,12 @@ import { nightOf } from "./crown.js";
 import { demoSnapshot, demoNextChange } from "./demo.js";
 import { sfClock } from "./sftime.js";
 import { assign, cleanPins, countHelpers } from "./placement.js";
+import { LIVERIES } from "./livery.js";
 import { SCENE } from "./art.gen.js";
 
 const WEATHER = "herdr-sfmta.weather";
 const PLACES = "herdr-sfmta.places";
+const ROLLS = "herdr-sfmta.rolls";
 const NWS = "https://api.weather.gov/stations/KSFO/observations?limit=12";
 
 export default class SFMTA extends View {
@@ -32,6 +34,14 @@ export default class SFMTA extends View {
       this.placesText = "{}";
       this.places = {};
     }
+    try {
+      this.rollsText = localStorage.getItem(ROLLS) ?? "{}";
+      this.rolls = JSON.parse(this.rollsText);
+      if (!this.rolls || typeof this.rolls !== "object" || Array.isArray(this.rolls)) this.rolls = {};
+    } catch {
+      this.rollsText = "{}";
+      this.rolls = {};
+    }
     this.hover = null;
     this.wakeAt = null;
     this.world = createWorld(this.demo ? { gap: [2000, 5000] } : {}); // short waits so the two-minute demo shows every state
@@ -42,7 +52,7 @@ export default class SFMTA extends View {
       const text = await readTextFile(`${appHome()}/mods/herdr-sfmta/config.json`);
       if (text) {
         try {
-          const { pins, dropped } = cleanPins(JSON.parse(text)?.pins);
+          const { pins, dropped } = cleanPins(JSON.parse(text)?.pins, LIVERIES);
           this.pins = pins;
           if (dropped) console.log(`herdr-sfmta: ignored ${dropped} invalid pin(s) in config.json`);
         } catch (e) { console.log(`herdr-sfmta: config.json is not valid JSON: ${e}`); }
@@ -88,7 +98,7 @@ export default class SFMTA extends View {
   }
 
   // Terminal panes with an agent status get trains across all spaces, or only the shown space.
-  // Shells keep their pane-order seat for By tab; persistent places keep the other rules stable across exits.
+  // Shells keep their By tab seat; persistent places and paint seeds survive while their agent panes live.
   snapshot(o) {
     const allSpaces = spaces(), tabOf = new Map();
     allSpaces.forEach((space, spaceIndex) => {
@@ -116,7 +126,17 @@ export default class SFMTA extends View {
         pane: p.pane, title: a.title, branch: p.branch ?? null, focused: p.focused,
       });
     }
-    const helpers = countHelpers(alive, terminals());
+    const records = terminals(), byAddress = new Map(records.map((rec) => [rec.address, rec]));
+    const rolls = Object.fromEntries([...alive].map((address) => [
+      address, this.rolls[address] ?? `${address}:${byAddress.get(address)?.foreground?.pid ?? Math.floor(Math.random() * 2 ** 32)}`,
+    ]));
+    const rollsText = JSON.stringify(rolls);
+    if (rollsText !== this.rollsText) {
+      localStorage.setItem(ROLLS, rollsText);
+      this.rollsText = rollsText;
+      this.rolls = rolls;
+    }
+    const helpers = countHelpers(alive, records);
     const { placed, memory } = assign(list, { levels: o.levels, pins: this.pins }, this.places, alive);
     const text = JSON.stringify(memory);
     if (text !== this.placesText) {
@@ -124,7 +144,7 @@ export default class SFMTA extends View {
       this.placesText = text;
       this.places = memory;
     }
-    return { agents: list.map((a, i) => ({ ...a, ...placed[i], helpers: helpers.get(a.address) ?? 0 })) };
+    return { agents: list.map((a, i) => ({ ...a, ...placed[i], seed: this.rolls[a.address], helpers: helpers.get(a.address) ?? 0 })) };
   }
 
   render(cx) {
@@ -147,7 +167,7 @@ export default class SFMTA extends View {
     if (this.demo) {
       const { placed, memory } = assign(agents, { levels: "spread", pins: [] }, this.demoPlaces);
       this.demoPlaces = memory;
-      agents = agents.map((a, i) => ({ ...a, ...placed[i] }));
+      agents = agents.map((a, i) => ({ ...a, ...placed[i], livery: a.livery }));
     }
     const v = (this.view = step(this.world, { width: W, levels: this.demo ? "spread" : o.levels, agents }, now));
     // A train's first frame sits at its segment start, so the next frame's `left` change is animated.

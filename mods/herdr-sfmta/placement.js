@@ -7,11 +7,19 @@ const text = (s) => typeof s === "string" ? s.trim().toLowerCase() : null;
 const tabMatcher = (v) => typeof v === "string" || (Number.isInteger(v) && v > 0);
 const matchers = { space: (v) => typeof v === "string", tab: tabMatcher, program: (v) => typeof v === "string", name: (v) => typeof v === "string" };
 
-export function cleanPins(raw) {
+export function cleanPins(raw, liveries = new Map()) {
   if (!Array.isArray(raw)) return { pins: [], dropped: 0 };
-  const pins = raw.filter((p) => p !== null && typeof p === "object" && !Array.isArray(p)
-    && LEVELS.includes(p.level) && (p.side === undefined || SIDES.includes(p.side))
-    && Object.entries(matchers).some(([k, valid]) => valid(p[k])));
+  const pins = [];
+  for (const p of raw) {
+    if (p === null || typeof p !== "object" || Array.isArray(p)
+      || !Object.entries(matchers).some(([k, valid]) => valid(p[k]))) continue;
+    if (p.livery !== undefined) {
+      const livery = text(p.livery), place = liveries.get(livery);
+      if (!place || (p.level !== undefined && p.level !== LEVELS[place.line])
+        || (p.side !== undefined && p.side !== SIDES[place.half])) continue;
+      pins.push({ ...p, level: LEVELS[place.line], side: SIDES[place.half], livery });
+    } else if (LEVELS.includes(p.level) && (p.side === undefined || SIDES.includes(p.side))) pins.push(p);
+  }
   return { pins, dropped: raw.length - pins.length };
 }
 
@@ -31,7 +39,8 @@ export function assign(agents, opts, memory = {}, alive = null) {
   const put = (i, address, tag, line, seat) => {
     used[line].add(seat);
     next.set(address, { tag, line, seat });
-    placed[i] = { address, line, half: seat % 2, rank: Math.floor(seat / 2), pinned: tag === "pin" };
+    placed[i] = { address, line, half: seat % 2, rank: Math.floor(seat / 2), pinned: tag === "pin",
+      livery: pins[i]?.livery ?? null };
   };
 
   // Reserve remembered seats before newcomers take the lowest free spots.
@@ -40,7 +49,7 @@ export function assign(agents, opts, memory = {}, alive = null) {
     if (pin?.side !== undefined || (!pin && opts.levels === "tab")) {
       placed[i] = { address: a.address,
         line: pin ? LEVELS.indexOf(pin.level) : (a.tabIndex - 1) % 3,
-        half: pin ? SIDES.indexOf(pin.side) : a.seat % 2, rank: 1000 + i, pinned: Boolean(pin) };
+        half: pin ? SIDES.indexOf(pin.side) : a.seat % 2, rank: 1000 + i, pinned: Boolean(pin), livery: pin?.livery ?? null };
       next.delete(a.address);
       return;
     }

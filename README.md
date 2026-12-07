@@ -16,6 +16,12 @@ Needs herdr-app 0.1.19 or newer (it uses layout options).
 
 It makes one kind of request: `GET https://api.weather.gov/stations/KSFO/observations?limit=12` when it starts and every 10 minutes, for San Francisco's weather. Turn it off with Live weather in Settings > Look. It runs no programs and reads no files outside its own folder.
 
+## For Coco
+
+![Coco asleep at the Ferry Building](docs/img/coco.png)
+
+For Coco (Coconut), my black and grey Maine Coon, who moved on from me in the autumn of 2025. The stationmaster is drawn after her, and her art here is dedicated to her. I miss her very much.
+
 ## Reading the railway
 
 | Status | Picture | What you see |
@@ -67,22 +73,40 @@ Pins live in the installed `mods/herdr-sfmta/config.json`, which ships as `{ "pi
     { "tab": "reviews", "level": "elevated", "side": "east" },
     { "tab": 2, "level": "street", "side": "west" },
     { "program": "codex", "level": "subway" },
-    { "name": "MISSION", "level": "elevated", "side": "west" }
+    { "name": "MISSION", "level": "elevated", "side": "west" },
+    { "name": "DOCS", "livery": "boat" }
   ]
 }
 ```
 
-`level` is required: `elevated`, `street` or `subway`. `side` is optional: `west` or `east`; without it the train gets a free place on that level. Each pin needs at least one matcher: `space` name, `tab` name or positive tab number, `program` key or display name, or full train `name` before shortening. All matchers on a pin must match; strings are trimmed and case-insensitive. The first matching pin wins, overriding Train levels. Invalid pins are ignored with a count in the log; invalid JSON is logged. Switch away from this layout and back after editing the pins file.
+`level` is required (`elevated`, `street` or `subway`) unless the pin names a `livery`. `side` is optional (`west` or `east`); without it the train gets a free place on that level. A `livery` selects its own level and side; supplying a level or side that contradicts it makes the pin invalid. Livery names are printed on the [appendix sheet](#appendix-every-train). Each pin needs at least one matcher: `space` name, `tab` name or positive tab number, `program` key or display name, or full train `name` before shortening. All matchers on a pin must match; strings, including livery names, are trimmed and case-insensitive. The first matching pin wins, overriding Train levels. Invalid pins are ignored with a count in the log; invalid JSON is logged. Switch away from this layout and back after editing the pins file.
 
 ## Helpers ride along
 
 Each live helper terminal adds a car to its parent agent's train: at most four extra cars, and only as many as fit in its block. Helpers that do not fit appear as `+N` on the name tag. Cars attach or detach while the train is standing or off screen, never mid-run.
 
-BART and Muni gain cars. The cable car pulls passenger trailers, as the 1873 dummy-and-trailer trains did. The F-line streetcar is followed by streetcars in other cities' colours: blue and gold, orange, yellow and red.
+BART and Muni gain cars. The cable car pulls passenger trailers painted to match it, as the 1873 dummy-and-trailer trains did. Following F-line streetcars get random PCC schemes, no two alike and different from a PCC lead; they are never one-off cars.
 
 A helper with its own agent pane is its own train, not an extra car on its parent. Sub-agents running inside an agent program that are not Herdr terminals add no cars.
 
 ![Helper cars](docs/img/helpers.png)
+
+## Liveries
+
+The streetcar and the cable car get a random historic paint for each agent run and keep it until that agent program ends. A new agent in the same pane gets a fresh pick, which can repeat a previous paint. Every machine showing the same agents gets the same pick when Herdr reports the agent's process; otherwise each machine keeps its own pick. BART and Muni do not change. Paint changes wait until the train is off screen.
+
+| Vehicle | Paint or car | Chance per pick |
+|---|---|---|
+| Streetcar | Each of the 30 PCC schemes | About 3 times in 100 each |
+| Streetcar | A Milan tram: orange, two-tone green, or yellow and white | 1 in 25 together |
+| Streetcar | New Orleans 952 | 1 in 50 |
+| Streetcar | Melbourne W2 | 1 in 50 |
+| Streetcar | Muni Car 1 | 1 in 50 |
+| Streetcar | A Blackpool boat: green trim or red trim | 1 in 100 together |
+| Cable car | The 12 Powell paints | Equally likely; together 19 times in 20 |
+| Cable car | A California Street car: maroon, or green and cream | 1 time in 20 together |
+
+See [every train and livery](#appendix-every-train) below, including the names to use in pins.
 
 ## Boards, clicks and Coconut
 
@@ -144,14 +168,20 @@ It makes one kind of request: `GET https://api.weather.gov/stations/KSFO/observa
 - This layout replaces the whole window: sidebar, tabs, railway strip, panes and status bar, not just the strip.
 - No key binding is shipped. To hide and show the strip, merge `"layout:herdr-sfmta": { "ctrl-shift-i": "layout.toggle:sfmta" }` into `keys.json`, keeping any existing bindings you want.
 
+## Appendix: every train
+
+![Every train and livery](docs/img/fleet.png)
+
+Each car is shown lit by day with its pin name and what it recalls.
+
 ## Credits and licence
 
-By Jared Lyon, 2026. Coconut is the stationmaster and the inspiration for the cat.
+By Jared Lyon, 2026. Coconut was the inspiration for the [stationmaster](#for-coco).
 
 A fan project. It is not affiliated with or endorsed by SFMTA, BART, or any company or building shown, and it uses no logos or wordmarks.
 
 Code: MIT (`LICENSE`). Art in `assets/`, `mods/herdr-sfmta/art/`, `docs/img/`, `preview.png`, `layouts/herdr-sfmta.png` and the bell `mods/herdr-sfmta/bell.mp3`: CC BY 4.0 (`LICENSE-ART`).
 
-History and fleet references: the Cable Car Museum's [dummy-and-trailer cars](https://cablecarmuseum.org/the-cars.html), and Market Street Railway's [F-line FAQ](https://www.streetcar.org/wheels-motion/faq/) and [streetcar roster](https://www.streetcar.org/streetcarroster/). The F-line fleet includes 32 PCC cars in 29 paint schemes.
+History and fleet references: the Cable Car Museum's [dummy-and-trailer cars](https://cablecarmuseum.org/the-cars.html), and Market Street Railway's [F-line FAQ](https://www.streetcar.org/wheels-motion/faq/), [streetcar roster](https://www.streetcar.org/streetcarroster/) and [cable car pages](https://www.streetcar.org/cablecars/). The F-line fleet includes 32 PCC cars in 29 paint schemes.
 
 For builders: [recipe](RECIPE.md) · [development and manual installation](docs/DEVELOPMENT.md).

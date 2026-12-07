@@ -39,18 +39,9 @@
       "gap": 0
     },
     "cablecar": {
-      "sheets": [
-        "cable-trailer"
-      ],
       "gap": 0
     },
     "fline": {
-      "sheets": [
-        "fline-blue",
-        "fline-orange",
-        "fline-yellow",
-        "fline-red"
-      ],
       "gap": 3
     },
     "muni-red": {
@@ -65,6 +56,376 @@
       ],
       "gap": 0
     }
+  },
+  "liveries": {
+    "fline": [
+      {
+        "name": "muni",
+        "sheet": "fline",
+        "weight": 178,
+        "recalls": "San Francisco Muni 'Wings', 1948",
+        "pcc": true
+      },
+      {
+        "name": "red-arrow",
+        "sheet": "fline-red-arrow",
+        "weight": 178,
+        "recalls": "Philadelphia Suburban 'Red Arrow', 1949",
+        "pcc": true
+      },
+      {
+        "name": "dallas",
+        "sheet": "fline-dallas",
+        "weight": 178,
+        "recalls": "Dallas Railway & Terminal, 1945",
+        "pcc": true
+      },
+      {
+        "name": "muni-blue",
+        "sheet": "fline-muni-blue",
+        "weight": 178,
+        "recalls": "San Francisco Muni blue and gold, 1939",
+        "pcc": true
+      },
+      {
+        "name": "zip-stripe",
+        "sheet": "fline-zip-stripe",
+        "weight": 178,
+        "recalls": "Market Street Railway 'zip stripe', 1930s",
+        "pcc": true
+      },
+      {
+        "name": "illinois",
+        "sheet": "fline-illinois",
+        "weight": 178,
+        "recalls": "Illinois Terminal Railroad, 1949",
+        "pcc": true
+      },
+      {
+        "name": "st-louis",
+        "sheet": "fline-st-louis",
+        "weight": 178,
+        "recalls": "St. Louis Public Service, 1940s",
+        "pcc": true
+      },
+      {
+        "name": "muni-simple",
+        "sheet": "fline-muni-simple",
+        "weight": 178,
+        "recalls": "San Francisco Muni simplified, 1963",
+        "pcc": true
+      },
+      {
+        "name": "los-angeles",
+        "sheet": "fline-los-angeles",
+        "weight": 178,
+        "recalls": "Los Angeles Railway, 1937",
+        "pcc": true
+      },
+      {
+        "name": "brooklyn",
+        "sheet": "fline-brooklyn",
+        "weight": 178,
+        "recalls": "Brooklyn, 1946",
+        "pcc": true
+      },
+      {
+        "name": "philadelphia",
+        "sheet": "fline-philadelphia",
+        "weight": 178,
+        "recalls": "Philadelphia Transportation, 1955",
+        "pcc": true
+      },
+      {
+        "name": "kansas-city",
+        "sheet": "fline-kansas-city",
+        "weight": 178,
+        "recalls": "Kansas City Public Service, 1941",
+        "pcc": true
+      },
+      {
+        "name": "cincinnati",
+        "sheet": "fline-cincinnati",
+        "weight": 178,
+        "recalls": "Cincinnati Street Railway, 1939",
+        "pcc": true
+      },
+      {
+        "name": "chicago",
+        "sheet": "fline-chicago",
+        "weight": 178,
+        "recalls": "Chicago 'Green Hornet', 1940s",
+        "pcc": true
+      },
+      {
+        "name": "boston",
+        "sheet": "fline-boston",
+        "weight": 178,
+        "recalls": "Boston Elevated Railway, 1937",
+        "pcc": true
+      },
+      {
+        "name": "philadelphia-silver",
+        "sheet": "fline-philadelphia-silver",
+        "weight": 178,
+        "recalls": "Philadelphia Rapid Transit, 1938",
+        "pcc": true
+      },
+      {
+        "name": "pacific-electric",
+        "sheet": "fline-pacific-electric",
+        "weight": 178,
+        "recalls": "Pacific Electric, Los Angeles, 1940",
+        "pcc": true
+      },
+      {
+        "name": "pittsburgh",
+        "sheet": "fline-pittsburgh",
+        "weight": 178,
+        "recalls": "Pittsburgh Railways",
+        "pcc": true
+      },
+      {
+        "name": "baltimore",
+        "sheet": "fline-baltimore",
+        "weight": 178,
+        "recalls": "Baltimore Transit, 1930s",
+        "pcc": true
+      },
+      {
+        "name": "newark",
+        "sheet": "fline-newark",
+        "weight": 178,
+        "recalls": "Newark, Public Service, 1953",
+        "pcc": true
+      },
+      {
+        "name": "twin-cities",
+        "sheet": "fline-twin-cities",
+        "weight": 178,
+        "recalls": "Minneapolis-St. Paul, 1940s",
+        "pcc": true
+      },
+      {
+        "name": "mexico-city",
+        "sheet": "fline-mexico-city",
+        "weight": 178,
+        "recalls": "Mexico City, 1947",
+        "pcc": true
+      },
+      {
+        "name": "el-paso",
+        "sheet": "fline-el-paso",
+        "weight": 178,
+        "recalls": "El Paso-Juarez, 1960s",
+        "pcc": true
+      },
+      {
+        "name": "toronto",
+        "sheet": "fline-toronto",
+        "weight": 178,
+        "recalls": "Toronto Transit Commission, 1938",
+        "pcc": true
+      },
+      {
+        "name": "cleveland",
+        "sheet": "fline-cleveland",
+        "weight": 178,
+        "recalls": "Cleveland Transit System, 1946",
+        "pcc": true
+      },
+      {
+        "name": "washington",
+        "sheet": "fline-washington",
+        "weight": 178,
+        "recalls": "Washington, D.C. Transit, 1956",
+        "pcc": true
+      },
+      {
+        "name": "birmingham",
+        "sheet": "fline-birmingham",
+        "weight": 178,
+        "recalls": "Birmingham Electric, 1947",
+        "pcc": true
+      },
+      {
+        "name": "san-diego",
+        "sheet": "fline-san-diego",
+        "weight": 178,
+        "recalls": "San Diego Electric Railway, 1937",
+        "pcc": true
+      },
+      {
+        "name": "detroit",
+        "sheet": "fline-detroit",
+        "weight": 178,
+        "recalls": "Detroit Street Railways, 1947",
+        "pcc": true
+      },
+      {
+        "name": "la-transit",
+        "sheet": "fline-la-transit",
+        "weight": 178,
+        "recalls": "Los Angeles Transit Lines, 1948",
+        "pcc": true
+      },
+      {
+        "name": "milan-orange",
+        "sheet": "fline-milan-orange",
+        "weight": 80,
+        "recalls": "Milan tram, orange, 1970s on",
+        "pcc": false
+      },
+      {
+        "name": "milan-green",
+        "sheet": "fline-milan-green",
+        "weight": 80,
+        "recalls": "Milan tram, two-tone green, 1930s",
+        "pcc": false
+      },
+      {
+        "name": "milan-yellow",
+        "sheet": "fline-milan-yellow",
+        "weight": 80,
+        "recalls": "Milan tram, yellow and white, 1928",
+        "pcc": false
+      },
+      {
+        "name": "new-orleans",
+        "sheet": "fline-new-orleans",
+        "weight": 120,
+        "recalls": "New Orleans car 952, 1923",
+        "pcc": false
+      },
+      {
+        "name": "melbourne",
+        "sheet": "fline-melbourne",
+        "weight": 120,
+        "recalls": "Melbourne W2 tram, 1928",
+        "pcc": false
+      },
+      {
+        "name": "car-1",
+        "sheet": "fline-car-1",
+        "weight": 120,
+        "recalls": "Muni Car 1, 1912",
+        "pcc": false
+      },
+      {
+        "name": "boat",
+        "sheet": "fline-boat",
+        "weight": 30,
+        "recalls": "Blackpool boat tram, green trim, 1934",
+        "pcc": false
+      },
+      {
+        "name": "boat-red",
+        "sheet": "fline-boat-red",
+        "weight": 30,
+        "recalls": "Blackpool boat tram, red trim",
+        "pcc": false
+      }
+    ],
+    "cablecar": [
+      {
+        "name": "powell",
+        "sheet": "cablecar",
+        "weight": 190,
+        "recalls": "Powell cars today, 1984 on",
+        "trailer": "cable-trailer"
+      },
+      {
+        "name": "powell-1888",
+        "sheet": "cable-powell-1888",
+        "weight": 190,
+        "recalls": "Powell Street Railway, 1888",
+        "trailer": "cable-trailer-powell-1888"
+      },
+      {
+        "name": "powell-green",
+        "sheet": "cable-powell-green",
+        "weight": 190,
+        "recalls": "Muni green and cream, 1960",
+        "trailer": "cable-trailer-powell-green"
+      },
+      {
+        "name": "municipal",
+        "sheet": "cable-municipal",
+        "weight": 190,
+        "recalls": "Municipal Railway, 1946",
+        "trailer": "cable-trailer-municipal"
+      },
+      {
+        "name": "white-front",
+        "sheet": "cable-white-front",
+        "weight": 190,
+        "recalls": "Market Street Railway 'White Front', 1927",
+        "trailer": "cable-trailer-white-front"
+      },
+      {
+        "name": "sacramento-clay",
+        "sheet": "cable-sacramento-clay",
+        "weight": 190,
+        "recalls": "Sacramento-Clay line red, 1893",
+        "trailer": "cable-trailer-sacramento-clay"
+      },
+      {
+        "name": "white-front-late",
+        "sheet": "cable-white-front-late",
+        "weight": 190,
+        "recalls": "Later 'White Front', 1937",
+        "trailer": "cable-trailer-white-front-late"
+      },
+      {
+        "name": "united-green",
+        "sheet": "cable-united-green",
+        "weight": 190,
+        "recalls": "United Railroads green, 1907",
+        "trailer": "cable-trailer-united-green"
+      },
+      {
+        "name": "powell-mason",
+        "sheet": "cable-powell-mason",
+        "weight": 190,
+        "recalls": "Powell-Mason line yellow, 1893",
+        "trailer": "cable-trailer-powell-mason"
+      },
+      {
+        "name": "powell-blue",
+        "sheet": "cable-powell-blue",
+        "weight": 190,
+        "recalls": "Muni blue and gold, 1944",
+        "trailer": "cable-trailer-powell-blue"
+      },
+      {
+        "name": "market-street",
+        "sheet": "cable-market-street",
+        "weight": 190,
+        "recalls": "Market Street Railway, 1921",
+        "trailer": "cable-trailer-market-street"
+      },
+      {
+        "name": "united-red",
+        "sheet": "cable-united-red",
+        "weight": 190,
+        "recalls": "United Railroads red, 1903",
+        "trailer": "cable-trailer-united-red"
+      },
+      {
+        "name": "california",
+        "sheet": "cable-california",
+        "weight": 60,
+        "recalls": "California Street cars today",
+        "trailer": "cable-trailer-california"
+      },
+      {
+        "name": "california-green",
+        "sheet": "cable-california-green",
+        "weight": 60,
+        "recalls": "California Street green and cream, 1956",
+        "trailer": "cable-trailer-california-green"
+      }
+    ]
   },
   "center": {
     "tower": 8,

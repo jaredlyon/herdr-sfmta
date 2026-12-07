@@ -7,8 +7,8 @@ export const CYCLE = 120_000;
 const CAST = [
   { address: "t1", name: "MISSION", script: [[0, "working"], [40, "blocked"], [55, "working"], [90, "done"], [105, "idle"]], helpers: [[0, 0], [25, 2], [85, 0]] },
   { address: "t2", name: "CASTRO", script: [[0, "idle"], [20, "working"], [70, "done"], [80, "idle"]] },
-  { address: "t3", name: "SUNSET", script: [[0, "blocked"], [15, "working"], [60, "done"], [75, "working"]], helpers: [[0, 0], [30, 1]] },
-  { address: "t4", name: "HAIGHT", script: [[0, "working"], [65, "done"], [85, "idle"], [100, "working"]], helpers: [[0, 2]] },
+  { address: "t3", name: "SUNSET", livery: "powell", script: [[0, "blocked"], [15, "working"], [60, "done"], [75, "working"]], helpers: [[0, 0], [30, 1]] },
+  { address: "t4", name: "HAIGHT", livery: "boat", script: [[0, "working"], [65, "done"], [85, "idle"], [100, "working"]], helpers: [[0, 2]] },
   { address: "t5", name: "MARINA", script: [[0, "done"], [10, "idle"], [30, "working"], [110, "blocked"]] },
   { address: "t6", name: "PRESIDIO", present: [[0, 112]], script: [[0, "working"], [50, "idle"], [95, "working"]] },
   { address: "t7", name: "RICHMOND", present: [[35, 120]], script: [[35, "working"], [80, "blocked"], [100, "working"]] },
@@ -27,7 +27,7 @@ export function demoSnapshot(ms, t0 = 0, mode = true) {
   const base = t0 + Math.floor(ms / CYCLE) * CYCLE;
   const s = (ms % CYCLE) / 1000;
   const agent = (c, status, since, helpers = 0) => ({
-    address: c.address, agent: null, status, since, name: c.name, pane: null,
+    address: c.address, seed: c.address, livery: c.livery ?? null, agent: null, status, since, name: c.name, pane: null,
     title: `${c.name}: demo task`, branch: "demo", focused: c.address === "t1", helpers,
     seat: 0, tabIndex: 1, tabName: "", spaceIndex: 0, spaceName: "", program: "", programName: "",
   });
