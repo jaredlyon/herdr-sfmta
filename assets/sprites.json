@@ -672,7 +672,7 @@
     },
     "cablecar": {
       "file": "cablecar.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -685,7 +685,7 @@
     },
     "cable-trailer": {
       "file": "cable-trailer.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -698,7 +698,7 @@
     },
     "cable-powell-1888": {
       "file": "cable-powell-1888.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -711,7 +711,7 @@
     },
     "cable-trailer-powell-1888": {
       "file": "cable-trailer-powell-1888.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -724,7 +724,7 @@
     },
     "cable-powell-green": {
       "file": "cable-powell-green.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -737,7 +737,7 @@
     },
     "cable-trailer-powell-green": {
       "file": "cable-trailer-powell-green.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -750,7 +750,7 @@
     },
     "cable-municipal": {
       "file": "cable-municipal.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -763,7 +763,7 @@
     },
     "cable-trailer-municipal": {
       "file": "cable-trailer-municipal.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -776,7 +776,7 @@
     },
     "cable-white-front": {
       "file": "cable-white-front.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -789,7 +789,7 @@
     },
     "cable-trailer-white-front": {
       "file": "cable-trailer-white-front.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -802,7 +802,7 @@
     },
     "cable-sacramento-clay": {
       "file": "cable-sacramento-clay.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -815,7 +815,7 @@
     },
     "cable-trailer-sacramento-clay": {
       "file": "cable-trailer-sacramento-clay.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -828,7 +828,7 @@
     },
     "cable-white-front-late": {
       "file": "cable-white-front-late.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -841,7 +841,7 @@
     },
     "cable-trailer-white-front-late": {
       "file": "cable-trailer-white-front-late.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -854,7 +854,7 @@
     },
     "cable-united-green": {
       "file": "cable-united-green.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -867,7 +867,7 @@
     },
     "cable-trailer-united-green": {
       "file": "cable-trailer-united-green.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -880,7 +880,7 @@
     },
     "cable-powell-mason": {
       "file": "cable-powell-mason.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -893,7 +893,7 @@
     },
     "cable-trailer-powell-mason": {
       "file": "cable-trailer-powell-mason.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -906,7 +906,7 @@
     },
     "cable-powell-blue": {
       "file": "cable-powell-blue.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -919,7 +919,7 @@
     },
     "cable-trailer-powell-blue": {
       "file": "cable-trailer-powell-blue.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -932,7 +932,7 @@
     },
     "cable-market-street": {
       "file": "cable-market-street.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -945,7 +945,7 @@
     },
     "cable-trailer-market-street": {
       "file": "cable-trailer-market-street.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -958,7 +958,7 @@
     },
     "cable-united-red": {
       "file": "cable-united-red.png",
-      "w": 60,
+      "w": 48,
       "h": 24,
       "frames": [
         "dark",
@@ -971,7 +971,7 @@
     },
     "cable-trailer-united-red": {
       "file": "cable-trailer-united-red.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -984,7 +984,7 @@
     },
     "cable-california": {
       "file": "cable-california.png",
-      "w": 78,
+      "w": 58,
       "h": 24,
       "frames": [
         "dark",
@@ -997,7 +997,7 @@
     },
     "cable-trailer-california": {
       "file": "cable-trailer-california.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",
@@ -1010,7 +1010,7 @@
     },
     "cable-california-green": {
       "file": "cable-california-green.png",
-      "w": 78,
+      "w": 58,
       "h": 24,
       "frames": [
         "dark",
@@ -1023,7 +1023,7 @@
     },
     "cable-trailer-california-green": {
       "file": "cable-trailer-california-green.png",
-      "w": 44,
+      "w": 38,
       "h": 24,
       "frames": [
         "dark",

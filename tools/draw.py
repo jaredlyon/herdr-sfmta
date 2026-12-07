@@ -297,74 +297,75 @@ def _cable_wheels(c, xs, x0, x1, spin):
 
 
 def cablecar(state, lift=0, spin=False, pal=None):
-    """Powell car: enclosed rear saloon, open front section with posts and benches, clerestory roof."""
+    """Powell car, kept stumpy beside the other trains: a two-window rear saloon, a three-bay open front section
+    with posts and benches, clerestory roof."""
     L, p = OFF if state == "dark" else LIT, pal or CABLE["powell"]
-    c = Cv(62, 24)
+    c = Cv(50, 24)
     R = lambda x, y, w, h, col: c.rect(x, y + 1 - lift, w, h, col)
-    R(10, 1, 40, 2, p["deck"]); R(12, 1, 36, 1, tone(p["deck"], 1.12))  # clerestory
-    R(3, 3, 54, 3, p["roof"]); R(3, 3, 54, 1, tone(p["roof"], 1.22))
-    _cable_body(c, R, L, p, 5, 50, state)
-    R(11, 7, 18, 4, p["sash"])
-    for wx in (12, 18, 24):                                            # saloon windows
+    R(9, 1, 30, 2, p["deck"]); R(11, 1, 26, 1, tone(p["deck"], 1.12))  # clerestory
+    R(3, 3, 42, 3, p["roof"]); R(3, 3, 42, 1, tone(p["roof"], 1.22))
+    _cable_body(c, R, L, p, 5, 38, state)
+    R(11, 7, 12, 4, p["sash"])
+    for wx in (12, 18):                                                # saloon windows
         R(wx, 7, 4, 4, L["win"]); R(wx, 7, 4, 1, L["hi"])
     if state == "open":                                                # rear door
         R(6, 7, 4, 10, DOOR); R(6, 7, 4, 1, DOOR_HI)
     else:
         R(6, 7, 4, 10, tone(p["body"], .88)); R(7, 8, 2, 3, L["win"])
-    _cable_open(R, L, p, 30, 4, state)
+    _cable_open(R, L, p, 24, 3, state)
     if p["front"]:
-        R(49, 12, 6, 4, p["front"])
+        R(37, 12, 6, 4, p["front"])
     if p["line"]:
-        R(4, 13, 52, 1, p["line"])
-    R(57, 9, 2, 2, L["head"]); R(29, 0, 3, 1, "#f2c14e")               # headlamp, roof bell
-    c.rect(1, 19, 3, 1, "#3a4258"); c.rect(56, 19, 3, 1, "#3a4258")
-    _cable_wheels(c, (12, 18, 42, 48), 2, 58, spin)
+        R(4, 13, 40, 1, p["line"])
+    R(45, 9, 2, 2, L["head"]); R(23, 0, 3, 1, "#f2c14e")               # headlamp, roof bell
+    c.rect(1, 19, 3, 1, "#3a4258"); c.rect(44, 19, 3, 1, "#3a4258")
+    _cable_wheels(c, (11, 17, 31, 37), 2, 46, spin)
     return c.outline()
 
 
 def calcar(state, lift=0, spin=False, pal=None):
-    """California Street car: longer and double-ended, an enclosed saloon between two open sections."""
+    """California Street car: a little longer and double-ended, an enclosed saloon between two open sections."""
     L, p = OFF if state == "dark" else LIT, pal or CABLE["california"]
-    c = Cv(80, 24)
+    c = Cv(60, 24)
     R = lambda x, y, w, h, col: c.rect(x, y + 1 - lift, w, h, col)
-    R(14, 1, 50, 2, p["deck"]); R(16, 1, 46, 1, tone(p["deck"], 1.12))
-    R(3, 3, 72, 3, p["roof"]); R(3, 3, 72, 1, tone(p["roof"], 1.22))
-    _cable_body(c, R, L, p, 5, 68, state)
-    R(28, 7, 23, 4, p["sash"])
-    for wx in (29, 35, 41, 47):
-        R(wx, 7, 3 if wx == 47 else 4, 4, L["win"]); R(wx, 7, 3 if wx == 47 else 4, 1, L["hi"])
-    _cable_open(R, L, p, 6, 3, state); _cable_open(R, L, p, 54, 3, state)
+    R(12, 1, 34, 2, p["deck"]); R(14, 1, 30, 1, tone(p["deck"], 1.12))
+    R(3, 3, 52, 3, p["roof"]); R(3, 3, 52, 1, tone(p["roof"], 1.22))
+    _cable_body(c, R, L, p, 5, 48, state)
+    R(20, 7, 19, 4, p["sash"])
+    for wx in (21, 27, 33):
+        R(wx, 7, 4, 4, L["win"]); R(wx, 7, 4, 1, L["hi"])
+    _cable_open(R, L, p, 6, 2, state); _cable_open(R, L, p, 40, 2, state)
     if state == "open":
-        R(25, 7, 3, 10, DOOR); R(25, 7, 3, 1, DOOR_HI)
+        R(21, 7, 4, 10, DOOR); R(21, 7, 4, 1, DOOR_HI)
     if p["line"]:
-        R(4, 13, 70, 1, p["line"])
-    R(75, 9, 2, 2, L["head"]); R(38, 0, 3, 1, "#f2c14e")
-    c.rect(1, 19, 3, 1, "#3a4258"); c.rect(74, 19, 3, 1, "#3a4258")
-    _cable_wheels(c, (13, 19, 59, 65), 2, 76, spin)
+        R(4, 13, 50, 1, p["line"])
+    R(55, 9, 2, 2, L["head"]); R(28, 0, 3, 1, "#f2c14e")
+    c.rect(1, 19, 3, 1, "#3a4258"); c.rect(54, 19, 3, 1, "#3a4258")
+    _cable_wheels(c, (12, 18, 40, 46), 2, 56, spin)
     return c.outline()
 
 
 def trailer(state, lift=0, spin=False, pal=None):
     """Cable-car trailer: the small enclosed four-wheel passenger car a grip car ('dummy') towed, 1873 to 1929."""
     L, p = OFF if state == "dark" else LIT, pal or CABLE["powell"]
-    c = Cv(44, 24)
+    c = Cv(38, 24)
     R = lambda x, y, w, h, col: c.rect(x, y + 1 - lift, w, h, col)
-    R(9, 1, 22, 2, p["deck"]); R(11, 1, 18, 1, tone(p["deck"], 1.12))  # clerestory
-    R(2, 3, 36, 3, p["roof"]); R(2, 3, 36, 1, tone(p["roof"], 1.22))
-    _cable_body(c, R, L, p, 4, 32, state)
-    R(10, 7, 21, 4, p["sash"])
-    for wx in (11, 16, 21, 26):
+    R(8, 1, 18, 2, p["deck"]); R(10, 1, 14, 1, tone(p["deck"], 1.12))  # clerestory
+    R(2, 3, 30, 3, p["roof"]); R(2, 3, 30, 1, tone(p["roof"], 1.22))
+    _cable_body(c, R, L, p, 4, 26, state)
+    R(10, 7, 14, 4, p["sash"])
+    for wx in (10, 15, 20):
         R(wx, 7, 4, 4, L["win"]); R(wx, 7, 4, 1, L["hi"])
-    for dx in (5, 31):                                                 # a door on each end platform; the rear one opens
+    for dx in (5, 25):                                                 # a door on each end platform; the rear one opens
         if state == "open" and dx == 5:
             R(dx, 7, 4, 10, DOOR); R(dx, 7, 4, 1, DOOR_HI)
         else:
             R(dx, 7, 4, 10, tone(p["body"], .88)); R(dx + 1, 8, 2, 3, L["win"])
     if p["line"]:
-        R(3, 13, 34, 1, p["line"])
+        R(3, 13, 28, 1, p["line"])
     c.rect(1, 19, 2, 1, "#3a4258")
-    c.rect(38, 19, 5, 1, "#3a4258")                                    # drawbar to the car in front
-    _cable_wheels(c, (11, 29), 2, 38, spin)
+    c.rect(32, 19, 5, 1, "#3a4258")                                    # drawbar to the car in front
+    _cable_wheels(c, (10, 24), 2, 32, spin)
     return c.outline()
 
 
