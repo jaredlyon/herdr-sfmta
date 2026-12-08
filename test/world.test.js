@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, step, posAt, trainName, legs, gapMs, GAP, ENTRY_CLEAR, MAX_CARS, SPEED } from "../mods/herdr-sfmta/world.js";
+import { createWorld, step, posAt, trainName, legs, gapMs, GAP, ENTRY_CLEAR, MAX_CARS, SPEED, RAMP } from "../mods/herdr-sfmta/world.js";
 import { slots, stops } from "../mods/herdr-sfmta/layout.js";
 import { SPRITES, SCENE } from "../mods/herdr-sfmta/art.gen.js";
 import { liveryFor } from "../mods/herdr-sfmta/livery.js";
@@ -38,18 +38,38 @@ function play(w, agents, from, until, { each, stop } = {}) {
 }
 const at = (w, address, now) => posAt(w.trains.get(address), now);
 
-test("legs: ramp up, cruise, brake; the pixels add up", () => {
-  const run = legs(10, 510, 200, 0, true);
-  assert.deepEqual(run.map((l) => l.f), [0.2, 0.45, 0.7, 1, 0.7, 0.45, 0.2]);
+const speeds = (run, x0) => run.map((l, i) => ((l.to - (i ? run[i - 1].to : x0)) / l.dur) * 1000);
+
+test("legs: constant acceleration up, a cruise, constant braking; the pixels add up", () => {
+  const run = legs(10, 510, 200, 0, true), s = speeds(run, 10), top = s.indexOf(Math.max(...s));
   assert.equal(run.at(-1).to, 510);
-  let x = 10, sum = 0;
-  for (const l of run) { assert.ok(l.to > x && l.dur >= 1); sum += l.to - x; x = l.to; }
-  assert.equal(Math.round(sum), 500);
-  const hop = legs(0, 30, 200, 0, true);
-  assert.ok(hop.every((l) => l.f < 1));
+  assert.ok(Math.abs(s[top] - 200) < 1 && s[0] < 30 && s.at(-1) < 30);
+  const up = s.slice(0, top), down = s.slice(top + 1);
+  assert.ok(up.length > 3 && down.length > 3);
+  const even = (list) => list.slice(1).every((v, i) => Math.abs(Math.abs(v - list[i]) - Math.abs(list[1] - list[0])) < 2);
+  assert.ok(even(up) && even(down), "speed changes by the same amount every step");
+  assert.ok(Math.abs(run[up.length - 1].to - 10 - RAMP) < 0.5, "full speed after RAMP px");
+  const hop = legs(0, 30, 200, 0, true), h = speeds(hop, 0);
+  assert.ok(Math.max(...h) < 200);
   assert.equal(hop.at(-1).to, 30);
-  assert.deepEqual(legs(0, 300, 200, 1, false), [{ to: 300, dur: 1500, f: 1 }]);
+  assert.deepEqual(legs(0, 300, 200, 200, false), [{ to: 300, dur: 1500 }]);
   assert.deepEqual(legs(50, 50, 200, 0, true), []);
+  const late = speeds(legs(0, 10, 200, 200, true), 0);
+  assert.ok(late[0] >= 100 && late.every((v, i) => !i || v < late[i - 1]), "too fast to stop at the usual rate: brakes harder from its speed");
+});
+
+test("a train sent elsewhere mid-launch keeps its speed", () => {
+  const w = createWorld(), a = agent(1, "idle");
+  step(w, { width: W, levels: "tab", agents: [a] }, 0);
+  a.status = "done";
+  step(w, { width: W, levels: "tab", agents: [a] }, 1);
+  const t = w.trains.get("t1"), speed = (seg) => ((seg.to - seg.from) / seg.dur) * 1000;
+  play(w, [a], 1, 60_000, { stop: () => speed(t.seg) > t.v / 3 });
+  const before = speed(t.seg), now = t.seg.t0 + t.seg.dur / 2;
+  a.status = "working";
+  step(w, { width: W, levels: "tab", agents: [a] }, now);
+  assert.ok(before > 20 && before < t.v);
+  assert.ok(Math.abs(speed(t.seg) - before) < 25);
 });
 
 test("gaps stay inside GAP and differ between laps", () => {
@@ -311,7 +331,6 @@ test("the next pass enters at the kind's full speed", () => {
   const entry = play(w, a, 0, 60_000, { stop: (v) => train(v, "t1").id === "t:t1:1" && train(v, "t1").frame === "roll" });
   const t = w.trains.get("t1");
   assert.equal(train(entry.v, "t1").id, "t:t1:1");
-  assert.equal(t.f, 1);
   assert.equal(t.seg.from, t.st.enter);
   assert.ok(Math.abs((t.seg.to - t.seg.from) / t.seg.dur * 1000 - SPEED[t.kind]) < 0.1);
 });
@@ -387,7 +406,6 @@ test("a boat streetcar cruises at the streetcar kind's speed", () => {
   const t = w.trains.get(a.address);
   assert.equal(train(entry.v, a.address).sheet, "fline-boat");
   assert.equal(t.v, SPEED.fline);
-  assert.equal(t.f, 1);
   assert.ok(Math.abs((t.seg.to - t.seg.from) / t.seg.dur * 1000 - SPEED.fline) < 0.1);
 });
 

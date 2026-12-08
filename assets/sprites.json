@@ -179,7 +179,7 @@
     "fline": {
       "file": "fline.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -192,7 +192,7 @@
     "fline-red-arrow": {
       "file": "fline-red-arrow.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -205,7 +205,7 @@
     "fline-dallas": {
       "file": "fline-dallas.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -218,7 +218,7 @@
     "fline-muni-blue": {
       "file": "fline-muni-blue.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -231,7 +231,7 @@
     "fline-zip-stripe": {
       "file": "fline-zip-stripe.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -244,7 +244,7 @@
     "fline-illinois": {
       "file": "fline-illinois.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -257,7 +257,7 @@
     "fline-st-louis": {
       "file": "fline-st-louis.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -270,7 +270,7 @@
     "fline-muni-simple": {
       "file": "fline-muni-simple.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -283,7 +283,7 @@
     "fline-los-angeles": {
       "file": "fline-los-angeles.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -296,7 +296,7 @@
     "fline-brooklyn": {
       "file": "fline-brooklyn.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -309,7 +309,7 @@
     "fline-philadelphia": {
       "file": "fline-philadelphia.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -322,7 +322,7 @@
     "fline-kansas-city": {
       "file": "fline-kansas-city.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -335,7 +335,7 @@
     "fline-cincinnati": {
       "file": "fline-cincinnati.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -348,7 +348,7 @@
     "fline-chicago": {
       "file": "fline-chicago.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -361,7 +361,7 @@
     "fline-boston": {
       "file": "fline-boston.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -374,7 +374,7 @@
     "fline-philadelphia-silver": {
       "file": "fline-philadelphia-silver.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -387,7 +387,7 @@
     "fline-pacific-electric": {
       "file": "fline-pacific-electric.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -400,7 +400,7 @@
     "fline-pittsburgh": {
       "file": "fline-pittsburgh.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -413,7 +413,7 @@
     "fline-baltimore": {
       "file": "fline-baltimore.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -426,7 +426,7 @@
     "fline-newark": {
       "file": "fline-newark.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -439,7 +439,7 @@
     "fline-twin-cities": {
       "file": "fline-twin-cities.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -452,7 +452,7 @@
     "fline-mexico-city": {
       "file": "fline-mexico-city.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -465,7 +465,7 @@
     "fline-el-paso": {
       "file": "fline-el-paso.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -478,7 +478,7 @@
     "fline-toronto": {
       "file": "fline-toronto.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -491,7 +491,7 @@
     "fline-cleveland": {
       "file": "fline-cleveland.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -504,7 +504,7 @@
     "fline-washington": {
       "file": "fline-washington.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -517,7 +517,7 @@
     "fline-birmingham": {
       "file": "fline-birmingham.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -530,7 +530,7 @@
     "fline-san-diego": {
       "file": "fline-san-diego.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -543,7 +543,7 @@
     "fline-detroit": {
       "file": "fline-detroit.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -556,7 +556,7 @@
     "fline-la-transit": {
       "file": "fline-la-transit.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -569,7 +569,7 @@
     "fline-milan-orange": {
       "file": "fline-milan-orange.png",
       "w": 82,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -582,7 +582,7 @@
     "fline-milan-green": {
       "file": "fline-milan-green.png",
       "w": 82,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -595,7 +595,7 @@
     "fline-milan-yellow": {
       "file": "fline-milan-yellow.png",
       "w": 82,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -608,7 +608,7 @@
     "fline-new-orleans": {
       "file": "fline-new-orleans.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -621,7 +621,7 @@
     "fline-melbourne": {
       "file": "fline-melbourne.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -634,7 +634,7 @@
     "fline-car-1": {
       "file": "fline-car-1.png",
       "w": 86,
-      "h": 26,
+      "h": 27,
       "frames": [
         "dark",
         "lit",
@@ -673,7 +673,7 @@
     "cablecar": {
       "file": "cablecar.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -699,7 +699,7 @@
     "cable-powell-1888": {
       "file": "cable-powell-1888.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -725,7 +725,7 @@
     "cable-powell-green": {
       "file": "cable-powell-green.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -751,7 +751,7 @@
     "cable-municipal": {
       "file": "cable-municipal.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -777,7 +777,7 @@
     "cable-white-front": {
       "file": "cable-white-front.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -803,7 +803,7 @@
     "cable-sacramento-clay": {
       "file": "cable-sacramento-clay.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -829,7 +829,7 @@
     "cable-white-front-late": {
       "file": "cable-white-front-late.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -855,7 +855,7 @@
     "cable-united-green": {
       "file": "cable-united-green.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -881,7 +881,7 @@
     "cable-powell-mason": {
       "file": "cable-powell-mason.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -907,7 +907,7 @@
     "cable-powell-blue": {
       "file": "cable-powell-blue.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -933,7 +933,7 @@
     "cable-market-street": {
       "file": "cable-market-street.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -959,7 +959,7 @@
     "cable-united-red": {
       "file": "cable-united-red.png",
       "w": 48,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -985,7 +985,7 @@
     "cable-california": {
       "file": "cable-california.png",
       "w": 58,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",
@@ -1011,7 +1011,7 @@
     "cable-california-green": {
       "file": "cable-california-green.png",
       "w": 58,
-      "h": 24,
+      "h": 25,
       "frames": [
         "dark",
         "lit",

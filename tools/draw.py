@@ -113,6 +113,12 @@ class Cv:
     def bottom(s, x):
         return next((y for y in range(s.h - 1, -1, -1) if s.p[y][x] is not None), None)
 
+    def roomy(s):
+        """The same art one row taller: a body bobbed up to the top row keeps the outline above it."""
+        out = Cv(s.w, s.h + 1)
+        out.blit(s, 0, 1)
+        return out
+
 
 def save(name, art, phased=False, flip=False, trim=False):
     """art: a Cv, or [(frame name, Cv)] for a sheet. trim crops all frames to their shared bounding box."""
@@ -320,7 +326,7 @@ def cablecar(state, lift=0, spin=False, pal=None):
     R(45, 9, 2, 2, L["head"]); R(23, 0, 3, 1, "#f2c14e")               # headlamp, roof bell
     c.rect(1, 19, 3, 1, "#3a4258"); c.rect(44, 19, 3, 1, "#3a4258")
     _cable_wheels(c, (11, 17, 31, 37), 2, 46, spin)
-    return c.outline()
+    return c.roomy().outline()
 
 
 def calcar(state, lift=0, spin=False, pal=None):
@@ -342,7 +348,7 @@ def calcar(state, lift=0, spin=False, pal=None):
     R(55, 9, 2, 2, L["head"]); R(28, 0, 3, 1, "#f2c14e")
     c.rect(1, 19, 3, 1, "#3a4258"); c.rect(54, 19, 3, 1, "#3a4258")
     _cable_wheels(c, (12, 18, 40, 46), 2, 56, spin)
-    return c.outline()
+    return c.roomy().outline()
 
 
 def trailer(state, lift=0, spin=False, pal=None):
@@ -366,7 +372,7 @@ def trailer(state, lift=0, spin=False, pal=None):
     c.rect(1, 19, 2, 1, "#3a4258")
     c.rect(32, 19, 5, 1, "#3a4258")                                    # drawbar to the car in front
     _cable_wheels(c, (10, 24), 2, 32, spin)
-    return c.outline()
+    return c.roomy().outline()
 
 
 def paint(lo, up, belt, roof, **kw):
@@ -465,7 +471,7 @@ def pcc(state, lift=0, spin=False, pal=None):
     car.rect(8, 21, 68, 1, "#2a3040")
     for bx in (16, 23, 62, 69):
         car.ell(bx + .5, 22.5, 2.5, 2.5, p["wheel"]); car.px(*((bx + 1, 23) if spin else (bx, 22)), "#aab3c7")
-    return car.outline()
+    return car.roomy().outline()
 
 
 # ---- one-off cars of the F-line fleet: rarer than the PCCs. Same wheel line, their own shapes and lengths.
@@ -477,7 +483,7 @@ def _car(body, lift, spin, x0, x1, wheels):
     car.rect(x0, 21, x1 - x0, 1, "#2a3040")
     for bx in wheels:
         car.ell(bx + .5, 22.5, 2.5, 2.5, "#4a5268"); car.px(*((bx + 1, 23) if spin else (bx, 22)), "#aab3c7")
-    return car.outline()
+    return car.roomy().outline()
 
 
 def _pole(c, x, y, tip):
@@ -596,8 +602,8 @@ def boat(state, lift=0, spin=False, trim="#1f7a48"):
         c.rect(47, 13, 5, 7, DOOR); c.rect(47, 13, 5, 1, DOOR_HI)
     c.rect(76, 15, 1, 2, L["head"])
     car = _car(c, lift, spin, 10, 68, (14, 21, 56, 63))
-    dy, bulbs = 1 - lift, (GOLD, RED, GREEN, BLUE)                     # drawn after the outline: thin wires, not blobs
-    car.line(39, 1 + dy, 18, 0, "#4a5268"); car.rect(16, 0, 3, 1, "#8e96aa")
+    dy, bulbs = 2 - lift, (GOLD, RED, GREEN, BLUE)                     # drawn after the outline: thin wires, not blobs
+    car.line(39, 1 + dy, 18, 1, "#4a5268"); car.rect(16, 1, 3, 1, "#8e96aa")
     for side in (-1, 1):                                               # festoons sag from the arch to each end
         for i in range(1, 30):
             x, y = 39 + side * (6 + i), round(2 + 7 * (i / 29) ** 1.5) + dy

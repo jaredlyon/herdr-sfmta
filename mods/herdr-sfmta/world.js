@@ -8,7 +8,8 @@ import { hash, liveryFor, carSheets } from "./livery.js";
 
 export const SPEED = { "bart-classic": 220, "bart-new": 220, "muni-red": 180, "muni-orange": 180, fline: 150, cablecar: 110 }; // art px per second, by train kind
 export const GAP = [10_000, 20_000];                     // ms a working train stays off screen between passes
-export const RAMP = [[0.2, 20], [0.45, 30], [0.7, 40]];  // [fraction of full speed, art px] steps pulling away from a stop; run backwards to brake
+export const RAMP = 60;                                  // art px a train takes to reach full speed from a stop, and to brake to one
+export const STEP_MS = 60;                               // launches and brakes are linear steps this long, each a little faster or slower
 export const ENTRY_CLEAR = 0.3;                          // a train comes in only when every rolling train on its line is past this fraction of the strip
 export const HOLD_POLL = 250;                            // ms between checks while a train waits off screen for the line to clear
 export const PARTY = { count: 3, window: 300_000, length: 60_000, cooldown: 1_800_000 };
@@ -27,20 +28,36 @@ export const posAt = (t, now) => {
   const { from, to, t0, dur } = t.seg;
   return dur ? from + (to - from) * Math.min(1, Math.max(0, (now - t0) / dur)) : to;
 };
+const speedAt = (t, now) => (now < t.seg.t0 + t.seg.dur ? ((t.seg.to - t.seg.from) / t.seg.dur) * 1000 : 0); // art px per second
 
 export const gapMs = (address, lap, [lo, hi] = GAP) => lo + (hash(`${address}:${lap}`) % (hi - lo + 1));
 
-// The legs of a run from x0 to x1 at full speed `v`: RAMP steps up from the current fraction `f0`,
-// one full-speed leg, and RAMP backwards when the run ends at a stop. A short hop scales the steps.
-export function legs(x0, x1, v, f0, stop) {
+// Constant acceleration `acc` (art px/s²) from speed u to w, as [art px, speed] steps of equal time. Each step runs at
+// the average speed of its slice, so it ends exactly where the smooth curve would be.
+function ramp(u, w, acc) {
+  const T = Math.abs(w - u) / acc, n = Math.max(1, Math.round((T * 1000) / STEP_MS));
+  return Array.from({ length: n }, (_, k) => {
+    const s = u + ((w - u) * (k + 0.5)) / n;
+    return [(s * T) / n, s];
+  });
+}
+
+// The legs of a run from x0 to x1, starting at speed u with full speed v (art px/s): constant acceleration up to v,
+// or as fast as a short hop allows, a cruise, and constant braking to a standstill when the run ends at a stop.
+// A train already too fast to stop in time at the usual rate brakes harder.
+export function legs(x0, x1, v, u, stop) {
   const dist = x1 - x0;
   if (!(dist > 0)) return [];
-  const up = RAMP.filter(([f]) => f > f0), down = stop ? [...RAMP].reverse() : [];
-  const ramp = [...up, ...down].reduce((s, [, px]) => s + px, 0);
-  const k = dist > ramp ? 1 : dist / ramp;
-  const steps = [...up.map(([f, px]) => [f, px * k]), ...(dist > ramp ? [[1, dist - ramp]] : []), ...down.map(([f, px]) => [f, px * k])];
+  const acc = (v * v) / (2 * RAMP), d = (a, b) => Math.abs(b * b - a * a) / (2 * acc);
+  let steps;
+  if (!stop) steps = d(u, v) < dist ? [...ramp(u, v, acc), [dist - d(u, v), v]] : ramp(u, Math.sqrt(u * u + 2 * acc * dist), acc);
+  else if (d(u, 0) >= dist) steps = ramp(u, 0, (u * u) / (2 * dist));
+  else {
+    const peak = Math.min(v, Math.sqrt(acc * dist + (u * u) / 2));
+    steps = [...ramp(u, peak, acc), ...(peak === v ? [[dist - d(u, v) - d(v, 0), v]] : []), ...ramp(peak, 0, acc)];
+  }
   let x = x0;
-  const out = steps.map(([f, px]) => ({ to: (x += px), dur: Math.max(1, Math.round((px / (v * f)) * 1000)), f }));
+  const out = steps.filter(([px]) => px > 1e-6).map(([px, s]) => ({ to: (x += px), dur: Math.max(1, Math.round((px / s) * 1000)) }));
   out[out.length - 1].to = x1;
   return out;
 }
@@ -54,17 +71,15 @@ function place(t, x, now) {
   t.seg = { from: x, to: x, t0: now, dur: 0 };
   t.queue = [];
   t.target = null;
-  t.f = 0;
 }
 
 // Head for x from wherever the train is now, keeping its current speed.
-function run(t, x, stop, now, f0 = rolling(t, now) ? t.f : 0) {
+function run(t, x, stop, now, u = speedAt(t, now)) {
   const pos = posAt(t, now);
-  t.queue = legs(pos, x, t.v, f0, stop);
+  t.queue = legs(pos, x, t.v, u, stop);
   if (!t.queue.length) return place(t, x, now);
   const leg = t.queue.shift();
   t.seg = { from: pos, to: leg.to, t0: now, dur: leg.dur };
-  t.f = leg.f;
   t.target = x;
 }
 
@@ -142,7 +157,6 @@ export function step(w, input, now) {
     if (now >= t.seg.t0 + t.seg.dur && t.queue.length) { // the next leg of this run
       const leg = t.queue.shift();
       t.seg = { from: t.seg.to, to: leg.to, t0: now, dur: leg.dur };
-      t.f = leg.f;
     }
     const goal = t.leaving || t.status === "working" ? null : stopFor(st, t.status);
     let pos = posAt(t, now);
@@ -151,7 +165,6 @@ export function step(w, input, now) {
       if (t.target !== want) run(t, want, want === goal, now);
       continue;
     }
-    t.f = 0;
     if (Math.abs(pos - st.exit) < 0.5) { // off the right edge: gone for good, or round to the left edge
       if (t.leaving) { w.trains.delete(address); continue; }
       place(t, st.enter, now);
@@ -162,7 +175,7 @@ export function step(w, input, now) {
     if (Math.abs(pos - st.enter) < 0.5) {
       if (t.leaving) { w.trains.delete(address); continue; }
       if (t.status !== "working") t.holdUntil = Math.min(t.holdUntil, now);
-      if (now >= t.holdUntil && lineClear(w, t, now, input.width)) run(t, goal ?? st.exit, goal !== null, now, 1);
+      if (now >= t.holdUntil && lineClear(w, t, now, input.width)) run(t, goal ?? st.exit, goal !== null, now, t.v);
     } else if (goal === null) run(t, st.exit, false, now);
     else if (goal > pos + 0.5) run(t, goal, true, now);
     else if (goal < pos - 0.5) run(t, st.exit, false, now); // the stop is behind: go round
