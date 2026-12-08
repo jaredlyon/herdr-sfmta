@@ -247,9 +247,9 @@ def emu(body, stripe, state, nose, bellows=False, panto=False, lift=(0, 0), spin
         for y in range(c.h):
             c.p[y][57] = None
     if panto and not mid:                                              # drawn after the outline: thin wire, not a blob
-        c.line(68, 4 - lift[1], 73, 1, "#8e96aa")                      # the head stays on the wire; the arms flex
-        c.line(78, 4 - lift[1], 73, 1, "#8e96aa")
-        c.rect(69, 0, 9, 1, "#c3cad6")
+        c.line(64, 4 - lift[1], 69, 1, "#8e96aa")                      # the head stays on the wire; the arms flex
+        c.line(74, 4 - lift[1], 69, 1, "#8e96aa")                      # both feet stand on the front roof box
+        c.rect(65, 0, 9, 1, "#c3cad6")
     return c
 
 
