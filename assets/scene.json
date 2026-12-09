@@ -425,6 +425,22 @@
         "recalls": "California Street green and cream, 1956",
         "trailer": "cable-trailer-california-green"
       }
+    ],
+    "bart-new": [
+      {
+        "name": "bart-new",
+        "sheet": "bart-new",
+        "weight": 3,
+        "recalls": "BART's new cars, 2018",
+        "car": "bart-new-car"
+      },
+      {
+        "name": "barty",
+        "sheet": "bart-barty",
+        "weight": 1,
+        "recalls": "BART's BARTy wrap, 2026",
+        "car": "bart-barty-car"
+      }
     ]
   },
   "center": {

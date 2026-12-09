@@ -95,7 +95,7 @@ A helper with its own agent pane is its own train, not an extra car on its paren
 
 ## Liveries
 
-The streetcar and the cable car get a random historic paint for each agent run and keep it until that agent program ends. A new agent in the same pane gets a fresh pick, which can repeat a previous paint. Every machine showing the same agents gets the same pick when Herdr reports the agent's process; otherwise each machine keeps its own pick. BART and Muni do not change. Paint changes wait until the train is off screen.
+The streetcar, the cable car and the new BART train get a random paint for each agent run and keep it until that agent program ends. A new agent in the same pane gets a fresh pick, which can repeat a previous paint. Every machine showing the same agents gets the same pick when Herdr reports the agent's process; otherwise each machine keeps its own pick. The original BART cars and both Muni trains (silver and red, and the 1975 "Sunset" white and orange) do not change. Paint changes wait until the train is off screen.
 
 | Vehicle | Paint or car | Chance per pick |
 |---|---|---|
@@ -107,6 +107,7 @@ The streetcar and the cable car get a random historic paint for each agent run a
 | Streetcar | A Blackpool boat: green trim or red trim | 1 in 100 together |
 | Cable car | The 12 Powell paints | Equally likely; together 19 times in 20 |
 | Cable car | A California Street car: maroon, or green and cream | 1 time in 20 together |
+| New BART train | The 2026 BARTy wrap, plain blue (the mascots are left off) | 1 in 4 |
 
 See [every train and livery](#appendix-every-train) below, including the names to use in pins.
 

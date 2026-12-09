@@ -386,7 +386,7 @@ test("a cable car's helper trailers match its paint and use their own widths", (
   assert.equal(t.len, t.parts.reduce((len, p) => len + SPRITES[`${p.sheet}.lit`].w, 0));
 });
 
-test("BART ignores livery pins and seeds", () => {
+test("new BART ignores other kinds' pins and its BARTy pin brings matching middle cars", () => {
   const w = createWorld(), a = { ...agent(2, "idle"), seed: "a", livery: "boat", helpers: 2 };
   const first = train(step(w, { width: W, agents: [a] }, 0), a.address);
   assert.equal(first.sheet, "bart-new");
@@ -396,6 +396,9 @@ test("BART ignores livery pins and seeds", () => {
   const next = train(step(w, { width: W, agents: [a] }, 1), a.address);
   assert.deepEqual(next.parts, first.parts);
   assert.equal(next.len, first.len);
+  const barty = { ...a, livery: "barty" };
+  const wrapped = train(step(createWorld(), { width: W, agents: [barty] }, 0), barty.address);
+  assert.deepEqual(wrapped.parts.map((p) => p.sheet), ["bart-barty", "bart-barty-car", "bart-barty-car"]);
 });
 
 test("a boat streetcar cruises at the streetcar kind's speed", () => {

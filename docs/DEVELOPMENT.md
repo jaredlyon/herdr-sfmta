@@ -117,7 +117,7 @@ Coordinates are art pixels in a nominal scene 125 tall, bottom-aligned in the vi
 
 - The kind keys are fixed. `gap` is the space in art pixels between vehicles (it may be negative). Streetcars use 3; cable cars use 0.
 - Every car sheet has exactly the frames `dark, lit, open, roll-a, roll-b`, faces right, and stands on the same wheel line as its lead (the code bottom-aligns parts).
-- For BART and Muni, extra car `k` (0 = next to the lead) uses `sheets[k % sheets.length]`. For F-line and cable cars, `livery.js` chooses follower sheets from `SCENE.liveries` below. Every part's width is `SPRITES["<sheet>.lit"].w`.
+- For BART and Muni, extra car `k` (0 = next to the lead) uses `sheets[k % sheets.length]`, unless the lead's livery names its own `car`. For F-line and cable cars, `livery.js` chooses follower sheets from `SCENE.liveries` below. Every part's width is `SPRITES["<sheet>.lit"].w`.
 - `muni-red`, `muni-orange`, `muni-red-car`, `muni-orange-car` are NOT phased (subway trains keep daytime colours at every hour). All other train and car sheets are phased.
 
 The world caps extra cars at four and at the number that fits in the train's track block. A rolling train keeps its current length until it stands or returns off screen; labels show any excess helper count. Rebuild generated art after changing sheets or gaps.
@@ -136,22 +136,27 @@ The world caps extra cars at four and at the number that fits in the train's tra
     { name: "powell", sheet: "cablecar", weight: 190, recalls: "Powell Street", trailer: "cable-trailer" },
     // 13 more entries, in the generator's order
   ],
+  "bart-new": [
+    { name: "bart-new", sheet: "bart-new", weight: 3, recalls: "BART's new cars, 2018", car: "bart-new-car" },
+    { name: "barty", sheet: "bart-barty", weight: 1, recalls: "BART's BARTy wrap, 2026", car: "bart-barty-car" },
+  ],
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `name` | Pin name, unique across both kinds; lower-case letters, digits and hyphens only. |
+| `name` | Pin name, unique across all kinds; lower-case letters, digits and hyphens only. |
 | `sheet` | Lead sprite sheet with `dark`, `lit`, `open`, `roll-a`, `roll-b` frames. |
 | `weight` | Positive integer used for the seeded random pick. List order determines the weighted intervals. |
 | `recalls` | Short human label printed on the fleet sheet. |
 | `pcc` | F-line only: true for the 30 PCC schemes, false for the eight one-off cars. |
 | `trailer` | Cable car only: the matching trailer's sprite sheet. |
+| `car` | New BART only: the matching middle car's sprite sheet. |
 
 The 38 F-line entries total weight 6000: 30 PCC schemes at 178 each; `milan-orange`, `milan-green`, `milan-yellow` at 80 each; `new-orleans`, `melbourne`, `car-1` at 120 each; `boat`, `boat-red` at 30 each. Their sheet names are `fline-<name>`, except `muni`, whose sheet is `fline`.
 
 The 14 cable-car entries total weight 2400. `powell`, `powell-1888`, `powell-green`, `municipal`, `white-front`, `sacramento-clay`, `white-front-late`, `united-green`, `powell-mason`, `powell-blue`, `market-street` and `united-red` each have weight 190; `california` and `california-green` each have weight 60. Their sheets are `cable-<name>` and their trailers `cable-trailer-<name>`, except `powell`, which uses `cablecar` and `cable-trailer`.
 
-`livery.js` chooses a lead from the kind's weighted list using the agent's seed, unless a matching livery pin selects it. F-line followers use seeded PCC schemes, excluding a PCC lead's paint and repeating none within the four-car limit; one-off cars never follow. Cable-car trailers match the lead. BART and Muni keep using `SCENE.cars` unchanged.
+`livery.js` chooses a lead from the kind's weighted list using the agent's seed, unless a matching livery pin selects it. F-line followers use seeded PCC schemes, excluding a PCC lead's paint and repeating none within the four-car limit; one-off cars never follow. Cable-car trailers and new BART middle cars match the lead. The original BART and both Muni trains have no livery list and keep using `SCENE.cars` unchanged.
 
 Widths vary: read `SPRITES["<sheet>.lit"].w` rather than assuming PCC or Powell dimensions. A train keeps its paint while visible; a changed pick waits until it stands off screen.

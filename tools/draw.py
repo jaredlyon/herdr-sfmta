@@ -644,6 +644,7 @@ RECALLS = {                                                            # pin nam
     "powell-blue": "Muni blue and gold, 1944", "market-street": "Market Street Railway, 1921",
     "united-red": "United Railroads red, 1903", "california": "California Street cars today",
     "california-green": "California Street green and cream, 1956",
+    "bart-new": "BART's new cars, 2018", "barty": "BART's BARTy wrap, 2026",
 }
 fline_sheet = lambda name: "fline" if name == "muni" else f"fline-{name}"
 cable_sheet = lambda name: "cablecar" if name == "powell" else f"cable-{name}"
@@ -658,8 +659,9 @@ def trains():
     fleet = {                                                          # sheet: (generator, cars)
         "bart-classic": (bart(("#cdd3dd", "#eef1f6", "#a9b2c2"), ("#2f7de1", "#1f5fbf"), "slope"), 2),
         "bart-new": (bart(("#f4f6fa", "#ffffff", "#cfd6e2"), ("#2f7de1", "#35c2a0"), "mask"), 2),
+        "bart-barty": (bart(("#1c92d7", "#4fb0e8", "#1676b3"), ("#1c92d7", "#1c92d7"), "mask"), 2),   # mascots left off: no drawing on vehicles
         "muni-red": (bart(("#c9ced8", "#e6e9ef", "#a2aaba"), ("#e2463f", "#b8332e"), "flat", bellows=True, panto=True), 2),
-        "muni-orange": (bart(("#c9ced8", "#e6e9ef", "#a2aaba"), ("#f08a2e", "#c96a1c"), "flat", bellows=True, panto=True), 2),
+        "muni-orange": (bart(("#f4f2ea", "#ffffff", "#f2b13c"), ("#f2b13c", "#e0632b"), "flat", bellows=True, panto=True), 2),  # Muni 'Sunset', 1975
     }
     for name, p in PCC.items():
         fleet[fline_sheet(name)] = (lambda s, lift=0, spin=False, pal=p: pcc(s, lift, spin, pal), 1)
@@ -1694,12 +1696,14 @@ def scene():
             "muni-red": {"sheets": ["muni-red-car"], "gap": 0},
             "muni-orange": {"sheets": ["muni-orange-car"], "gap": 0},
         },
-        # the paints a streetcar or a cable car may wear: one is picked per agent run, by weight
+        # the paints a streetcar, a cable car or the new BART train may wear: one is picked per agent run, by weight
         "liveries": {
             "fline": [{"name": n, "sheet": fline_sheet(n), "weight": 178, "recalls": RECALLS[n], "pcc": True} for n in PCC]
                      + [{"name": n, "sheet": fline_sheet(n), "weight": w, "recalls": RECALLS[n], "pcc": False} for n, (_, w) in ONEOFF.items()],
             "cablecar": [{"name": n, "sheet": cable_sheet(n), "weight": 60 if n.startswith("california") else 190,
                           "recalls": RECALLS[n], "trailer": trailer_sheet(n)} for n in CABLE],
+            "bart-new": [{"name": n, "sheet": s, "weight": w, "recalls": RECALLS[n], "car": f"{s}-car"}
+                         for n, s, w in (("bart-new", "bart-new", 3), ("barty", "bart-barty", 1))],
         },
         "center": {
             "tower": 8,

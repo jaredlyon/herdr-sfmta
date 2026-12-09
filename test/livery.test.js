@@ -32,8 +32,9 @@ test("only a pin belonging to the train's kind overrides its seeded paint", () =
   assert.deepEqual(liveryFor("fline", seed, "powell-blue"), liveryFor("fline", seed));
   assert.deepEqual(liveryFor("cablecar", seed, "boat"), liveryFor("cablecar", seed));
   assert.deepEqual(liveryFor("fline", seed, "unknown"), liveryFor("fline", seed));
-  assert.equal(liveryFor("bart-new", seed), null);
-  assert.equal(liveryFor("bart-new", seed, "boat"), null);
+  assert.equal(liveryFor("muni-red", seed), null);
+  assert.equal(liveryFor("muni-red", seed, "boat"), null);
+  assert.deepEqual(liveryFor("bart-new", seed, "barty"), { name: "barty", sheet: "bart-barty" });
 });
 
 test("twenty thousand runs follow the historic fleet weights", () => {
@@ -76,12 +77,14 @@ test("streetcar helpers are distinct seeded PCC paints, never the lead paint", (
   assert.deepEqual(cycle.slice(29, 58), cycle.slice(0, 29));
 });
 
-test("cable trailers match the lead, while other trains keep their middle cars", () => {
+test("cable trailers and BART middle cars match the lead, while other trains keep their middle cars", () => {
   assert.deepEqual(carSheets("cablecar", "cable-powell-blue", seed, 2), [
     "cable-trailer-powell-blue", "cable-trailer-powell-blue",
   ]);
   assert.deepEqual(carSheets("cablecar", "unknown", seed, 2), ["cable-trailer", "cable-trailer"]);
   assert.deepEqual(carSheets("bart-new", "bart-new", seed, 3), ["bart-new-car", "bart-new-car", "bart-new-car"]);
+  assert.deepEqual(carSheets("bart-new", "bart-barty", seed, 2), ["bart-barty-car", "bart-barty-car"]);
+  assert.deepEqual(carSheets("muni-red", "muni-red", seed, 2), ["muni-red-car", "muni-red-car"]);
   assert.deepEqual(carSheets("unknown", "unknown", seed, 3), []);
   for (const kind of ["fline", "cablecar", "bart-new", "unknown"]) {
     assert.deepEqual(carSheets(kind, "unknown", seed, 0), []);

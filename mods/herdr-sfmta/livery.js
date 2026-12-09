@@ -38,6 +38,9 @@ export function carSheets(kind, sheet, seed, n) {
       .sort((a, b) => a.rank - b.rank).map((livery) => livery.sheet);
   } else if (kind === "cablecar" && list?.length) {
     sheets = [(list.find((livery) => livery.sheet === sheet) ?? list.find((livery) => livery.name === "powell")).trailer];
-  } else sheets = SCENE.cars[kind]?.sheets;
+  } else {
+    const car = list?.find((livery) => livery.sheet === sheet)?.car;
+    sheets = car ? [car] : SCENE.cars[kind]?.sheets;
+  }
   return sheets?.length ? Array.from({ length: n }, (_, k) => sheets[k % sheets.length]) : [];
 }

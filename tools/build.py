@@ -314,9 +314,10 @@ def fleet(path, man, scene, meta, var):
     two = lambda kind, label, note: (label, note, train([kind, cars[kind]["sheets"][0]], cars[kind]["gap"]))
     groups = [                                                         # (title, cells, columns a cell spans)
         ("BART, on the elevated line (shown with one helper car)",
-         [two("bart-classic", "west side", "BART's original cars, 1972"), two("bart-new", "east side", "BART's new cars, 2018")], 2),
+         [two("bart-classic", "west side", "BART's original cars, 1972")]
+         + [(f"east side: {v['name']}", v["recalls"], train([v["sheet"], v["car"]], cars["bart-new"]["gap"])) for v in liv["bart-new"]], 2),
         ("Muni Metro, in the subway (shown with one helper car)",
-         [two("muni-red", "west side", "Muni light rail, red stripe"), two("muni-orange", "east side", "Muni light rail, orange stripe")], 2),
+         [two("muni-red", "west side", "Muni light rail today, silver and red"), two("muni-orange", "east side", "Muni 'Sunset' paint, 1975")], 2),
         ("Cable cars, street level west (each shown with its trailer, the helper car)",
          [(v["name"], v["recalls"], train([v["sheet"], v["trailer"]], cars["cablecar"]["gap"])) for v in liv["cablecar"]], 1),
         ("F-line streetcars, street level east: the PCC paints (a lead's helper cars are other PCC paints)",
