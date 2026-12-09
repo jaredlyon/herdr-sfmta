@@ -24,7 +24,7 @@ The line testing `config.json` preserves installed pins. The script replaces ins
 cp layouts/herdr-sfmta.png ~/.config/herdr-app/layouts/
 ```
 
-Read the local `~/.config/herdr-app/AGENTS.md` before installing. Needs herdr-app 0.1.19 or newer (it uses layout options). Merge options into `settings.json` rather than replacing the file; [README](../README.md) explains each option and pins. Verify the visible window after the initial check. If a remote/headless check cannot open a window, use the actual running client's `herdr-app status` and `herdr-app shot` to inspect it; that does not make the headless check a passing check.
+Read the local `~/.config/herdr-app/AGENTS.md` before installing. Needs herdr-app 0.1.19 or newer (it uses layout options). Merge options into `settings.json` rather than replacing the file; [README Settings](../README.md#settings) is the reference for exact strings/defaults and Fit height, fixed 2× and reset-to-Automatic examples. Use the actual layout id if renamed and preserve all other preferences. Scene sizing is separate from Display scaling (DPI); `config.json` is pins only. Verify the visible window after the initial check. If a remote/headless check cannot open a window, use the actual running client's `herdr-app status` and `herdr-app shot` to inspect it; that does not make the headless check a passing check.
 
 ## Tests
 
@@ -34,7 +34,13 @@ TZ=Asia/Tokyo npm test
 TZ=America/Los_Angeles npm test
 ```
 
-These use Node's built-in test runner for the pure modules. They do not substitute for clicking trains, board rows and Coconut, hearing the bell, checking crisp art at the target display scaling, and inspecting the live and scripted scenes in a running client.
+These use Node's built-in test runner for the JavaScript modules. They do not substitute for clicking trains, board rows and Coconut, hearing the bell, checking crisp art at the target display scaling, and inspecting the live and scripted scenes in a running client. Exercise Automatic, Fit height and Fixed pixel size with the client's existing DPI calibration; Fit may soften edges and large fixed sizes may crop the skyline. Restore the original preferences after testing.
+
+The preview geometry tests need Pillow and exercise actual rendered pixels, including tiny/cropped views, stars in added sky, low-overcast coverage and the dry subway boundary:
+
+```bash
+python3 -B -m unittest discover -s test -p 'preview_test.py'
+```
 
 ## Art pipeline
 
@@ -49,13 +55,20 @@ python3 -B tools/build.py --fleet docs/img/fleet.png # renders every train and l
 
 - `tools/draw.py` is the source of the art, the sheet manifest and the scene placement. Edit it, not the JSON or PNG files: rerunning it overwrites them.
 - Commit the generated files (`assets/`, `mods/herdr-sfmta/art/`, `art.gen.js`). Never hand-edit them.
-- Preview options: `--phase day|golden|dusk|night|dawn`, `--season lunar|pride|fleetweek|halloween|winter|newyear`, `--party`, `--cloud`, `--fog`, `--low`, `--rain` (each 0 to 1), `--coconut nap|sit|flag`, `--width` (strip width in art pixels).
+- Preview options: `--phase day|golden|dusk|night|dawn`, `--season lunar|pride|fleetweek|halloween|winter|newyear`, `--party`, `--cloud`, `--fog`, `--low`, `--rain` (each 0 to 1), `--coconut nap|sit|flag`, `--width` (strip width in art pixels), `--height N` (positive viewport height in art pixels; default 125).
 
-The preview shows the scene with sample trains. Its tags, signs and departure-board text are stand-ins for what the mod draws; it is not a live client capture. For example:
+The preview shows the scene with sample trains. Its tags, signs and departure-board text are stand-ins for what the mod draws; it is not a live client capture. `--height` changes only the viewport, not the nominal 125-pixel `scene.h` in generated metadata. Preview generation still rebuilds the SVGs and metadata through the existing generator-backed pipeline.
+
+Compare nominal and tall sky at 125, 150 and 250 art pixels, both on a clear night and with storm-like cloud, low overcast and rain:
 
 ```bash
-python3 -B tools/build.py --preview /tmp/preview.png --phase night --season lunar --cloud 0 --coconut sit
+for height in 125 150 250; do
+  python3 -B tools/build.py --preview "/tmp/night-$height.png" --phase night --height "$height" --cloud 0 --season lunar --coconut sit
+  python3 -B tools/build.py --preview "/tmp/rain-$height.png" --phase night --height "$height" --cloud 1 --low 1 --rain 1
+done
 ```
+
+These static PNGs check composition: stars and weather reach the extra sky, floating objects use the headroom, mounts stay aligned, splashes meet rails and the subway stays dry. They do not prove native twinkle, lightning timing, train motion or live setting updates; the rain example uses existing weather flags, not a thunderstorm animation flag. Check those in the running native client's live/scripted scenes, inspect `herdr-app status` for errors, and use `herdr-app shot` for captures. Keep the same DPI calibration and restore the client's original settings after exercising the sizing modes.
 
 The public preview is `../preview.png`; the Settings thumbnail is `../layouts/herdr-sfmta.png`; the status, sky, weather, season and helper pictures are in `img/`. Live captures are taken with `herdr-app shot`; preserve nearest-neighbour scaling when enlarging pixel art.
 
@@ -69,7 +82,7 @@ A sheet is a PNG with its frames side by side, one art pixel per pixel. A sheet 
 
 ## Scene (`assets/scene.json`)
 
-Coordinates are art pixels in a scene 125 tall. `lines[i].railY` is the first row below a train's wheels. `center` positions are offsets from the strip's middle column. Each entry in `items` has:
+Coordinates are art pixels in a nominal scene 125 tall, bottom-aligned in the viewport with `oy = H-SCENE.h`. Extra height is adaptive sky, not a taller authored scene: upper color, stars and atmospheric effects fill upward; sun/moon arcs, ordinary clouds, fireworks and Fleet Week jets use the headroom. Ground scenery, horizon colors, bridge/crown lights, horizon fog, street wisps, rail splashes and mounted decorations retain their authored anchors plus `oy`; negative `oy` intentionally crops the top. `lines[i].railY` is the first row below a train's wheels. `center` positions are offsets from the strip's middle column. Each entry in `items` has:
 
 | Field | Meaning |
 |---|---|

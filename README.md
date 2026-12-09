@@ -64,6 +64,8 @@ Use Settings > Look, or merge the relevant keys into `~/.config/herdr-app/settin
 { "layouts": { "herdr-sfmta": { "levels": "tab", "scope": "shown" } } }
 ```
 
+For artwork size, use [Scene sizing and its settings examples](#scene-sizing); keep Display scaling for screen DPI calibration.
+
 Pins live in the installed `mods/herdr-sfmta/config.json`, which ships as `{ "pins": [] }`. For example:
 
 ```json
@@ -118,19 +120,49 @@ Train names use the first available name: omp session name, pane name, explicitl
 
 ## Settings
 
-All five options are in Settings > Look:
+These options are in Settings > Look:
 
 | Option | Default | Choices / effect |
 |---|---|---|
 | Train levels (`levels`) | Spread out (`spread`) | `spread`, `tab`, `space`, `program`; see Where trains go. |
 | Trains for (`scope`) | Every space (`all`) | `all` or Shown space only (`shown`). |
 | Display scaling (`display_scale`) | Auto (`auto`) | Auto assumes 200% on macOS and 100% elsewhere. Choose `100`, `125`, `150`, `175` or `200` if pixels look uneven. |
+| Scene sizing (`scene_scale`) | Automatic (crisp) (`"auto"`) | `"auto"`: whole screen pixels; `"fit"`: Fit height; `"fixed"`: Fixed pixel size. |
+| Fixed pixel size (`pixel_scale`) | 3× (`"3"`) | `"1"`, `"2"`, `"3"`, `"4"`, `"5"`, `"6"`: screen pixels per art pixel, used only when Scene sizing is Fixed pixel size. |
 | Cable-car bell (`bell`) | On (`true`) | Ring when an agent finishes. |
 | Live weather (`weather`) | On (`true`) | Fetch San Francisco's weather every 10 minutes. Off gives clear skies. |
 
 The layout's `sfmta` block takes props: `{}` for your agents, `{"demo": true}` for a 120-second scripted demo, `{"demo": "still"}` for six idle trains by day, or `{"demo": "busy"}` for twelve trains by day. Demos do not fetch weather or ring the bell. Pins are the separate `mods/herdr-sfmta/config.json` file described above.
 
 The bell rings as well as Herdr's own done sound. To use it as Herdr's done sound instead, merge `"sounds": { "done": "mods/herdr-sfmta/bell.mp3" }` into `settings.json` and switch **Cable-car bell** off.
+
+### Scene sizing
+
+**Automatic (crisp)** keeps the existing whole-screen-pixel sizing and is the default. **Fit height** fills the strip height with the 125-art-pixel scene; fractional scaling may soften pixel edges and text can be small. **Fixed pixel size** uses the selected 1×–6× size: smaller sizes show more sky; larger sizes can intentionally crop the skyline. At 1× and 2× on most screens the departure boards are too small for their text, so names and statuses run together; use 3× or larger if you read the boards. You can also resize the railway strip.
+
+**Display scaling** calibrates screen DPI, not artwork size. Its Auto value assumes 200% on macOS and 100% elsewhere; leave a correctly calibrated value alone when changing Scene sizing. Automatic and Fixed keep art pixels whole on screen when DPI is calibrated correctly; Fit height may use fractional pixels.
+
+Use Settings > Look, or merge one of these fragments into `~/.config/herdr-app/settings.json`. Preserve all other keys and preferences; these are not replacement files. If the layout was renamed during installation, replace `herdr-sfmta` with that layout's actual id. Choice values are strings, validated by Herdr.
+
+Fit the scene to the strip height:
+
+```json
+{ "layouts": { "herdr-sfmta": { "scene_scale": "fit" } } }
+```
+
+Use two screen pixels per art pixel:
+
+```json
+{ "layouts": { "herdr-sfmta": { "scene_scale": "fixed", "pixel_scale": "2" } } }
+```
+
+Restore the default Automatic sizing:
+
+```json
+{ "layouts": { "herdr-sfmta": { "scene_scale": "auto" } } }
+```
+
+`pixel_scale` defaults to `"3"` and is ignored outside `"fixed"` mode, so resetting to `"auto"` does not require removing it. These changes apply per client and update the running scene. Keep `mods/herdr-sfmta/config.json` for pins only; no DPI, pin or app-code changes are needed.
 
 ## Sky, weather and seasons
 
@@ -141,6 +173,10 @@ The clock, sky, moon, seasons and weather are always San Francisco's, wherever y
 ![Night](docs/img/sky-night.png)
 
 Weather includes cloud, low cloud, fog, haze, smoke, drizzle, rain and thunder. Snow, sleet and hail draw as rain. A reading older than three hours gives clear skies. The subway stays dry and keeps its lighting and train colours at every hour.
+
+When smaller artwork leaves extra sky above the bottom-aligned scenery, the upper sky color, stars and their twinkle fill that space. Cloud tint, haze, smoke, fog, rain and lightning cover the full above-ground viewport; low overcast fills upward without repeating its scalloped edge. The sun and moon arc into the added sky, ordinary clouds spread through it, and fireworks and Fleet Week jets rise into it without adding copies.
+
+The horizon colors, ground, shore, city, bridge and crown lights stay attached to the scenery. The horizon fog bank, street fog wisps and mounted seasonal decorations keep their positions relative to it; rain splashes still meet the rails and the subway stays dry. Enlarging Fixed pixel size can crop the top of this view rather than moving the scenery to fit.
 
 ![Fog](docs/img/weather-fog.png)
 ![Rain](docs/img/weather-rain.png)

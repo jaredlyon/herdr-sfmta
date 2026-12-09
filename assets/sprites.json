@@ -1138,12 +1138,12 @@
     "stars": {
       "file": "stars.png",
       "w": 256,
-      "h": 52
+      "h": 128
     },
     "stars-tw": {
       "file": "stars-tw.png",
       "w": 256,
-      "h": 52,
+      "h": 128,
       "frames": [
         "a",
         "b"
@@ -1176,6 +1176,12 @@
       "file": "lowcloud.png",
       "w": 192,
       "h": 30,
+      "phased": true
+    },
+    "lowcloud-cap": {
+      "file": "lowcloud-cap.png",
+      "w": 192,
+      "h": 16,
       "phased": true
     },
     "rain": {

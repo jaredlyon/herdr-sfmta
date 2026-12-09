@@ -24,6 +24,24 @@
         { "value": "150", "label": "150%" }, { "value": "175", "label": "175%" }, { "value": "200", "label": "200%" }
       ]
     },
+    "scene_scale": {
+      "kind": "choice", "label": "Scene sizing",
+      "description": "Automatic keeps whole pixels. Fit height fills the strip but may soften pixel edges. Fixed uses the pixel size below.", "default": "auto",
+      "choices": [
+        { "value": "auto", "label": "Automatic (crisp)" },
+        { "value": "fit", "label": "Fit height" },
+        { "value": "fixed", "label": "Fixed pixel size" }
+      ]
+    },
+    "pixel_scale": {
+      "kind": "choice", "label": "Fixed pixel size",
+      "description": "Screen pixels per art pixel when Scene sizing is Fixed pixel size. Larger sizes can crop the skyline; smaller sizes show more sky.", "default": "3",
+      "choices": [
+        { "value": "1", "label": "1×" }, { "value": "2", "label": "2×" },
+        { "value": "3", "label": "3×" }, { "value": "4", "label": "4×" },
+        { "value": "5", "label": "5×" }, { "value": "6", "label": "6×" }
+      ]
+    },
     "bell": { "kind": "switch", "label": "Cable-car bell", "description": "Ring a bell when an agent finishes.", "default": true },
     "weather": { "kind": "switch", "label": "Live weather", "description": "Ask api.weather.gov for San Francisco's weather every 10 minutes.", "default": true }
   },

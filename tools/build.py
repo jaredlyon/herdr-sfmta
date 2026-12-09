@@ -1,7 +1,7 @@
 """Compiles assets/*.png into mods/herdr-sfmta/art/*.svg and art.gen.js.
 
     python tools/build.py [--preview out.png] [--phase day] [--season winter] [--party]
-                          [--cloud 0.5] [--fog 0] [--low 0] [--rain 0] [--coconut flag] [--width 1146]
+                          [--cloud 0.5] [--fog 0] [--low 0] [--rain 0] [--coconut flag] [--width 1146] [--height 125]
                           [--fleet docs/img/fleet.png]
 
 Inputs are assets/sprites.json and assets/scene.json (both written by tools/draw.py).
@@ -109,7 +109,7 @@ def required(scene):
     names += [s for kind in scene["liveries"].values() for v in kind for s in (v["sheet"], *([v["trailer"]] if "trailer" in v else []))]
     keys = [f"{t}.{f}" for t in names for f in ("dark", "lit", "open", "roll-a", "roll-b")]
     keys += ["balloon.alert", "balloon.parcel", "signal.green", "signal.red", "signal.glow",
-             "coconut.nap", "coconut.sit", "coconut.flag", "zzz.a", "zzz.b", "sun", "stars", "fog", "fogfront", "lowcloud",
+             "coconut.nap", "coconut.sit", "coconut.flag", "zzz.a", "zzz.b", "sun", "stars", "fog", "fogfront", "lowcloud", "lowcloud-cap",
              "rain.a", "rain.b", "splash.a", "splash.b", "stars-tw.a", "stars-tw.b"]
     keys += [f"clock-h.{i}" for i in range(12)] + [f"clock-m.{i}" for i in range(12)] + [f"moon.{i}" for i in range(8)]
     return keys
@@ -144,7 +144,8 @@ def write(man, scene, meta, var):
 
 def preview(path, a, man, scene, meta, var):
     """The scene as draw.js stacks it, with sample trains. Text is drawn after the 2x enlarge."""
-    W, H, ph, c, sky, mid = a.width, scene["h"], a.phase, scene["center"], scene["sky"], a.width // 2
+    W, H, ph, c, sky, mid = a.width, a.height if a.height is not None else scene["h"], a.phase, scene["center"], scene["sky"], a.width // 2
+    oy, extra = H - scene["h"], max(0, H - scene["h"])
     im = Image.new("RGBA", (W, H), rgb(sky["bands"][ph][0]) + (255,))
     texts = []
 
@@ -152,22 +153,25 @@ def preview(path, a, man, scene, meta, var):
         m = meta[key]
         return var[key, bool(flip and m["flip"]), ph if m["phased"] else None]
 
-    def put(key, x, y, flip=False, alpha=1.0):
+    def put(key, x, y, flip=False, alpha=1.0, dy=oy):
         s = get(key, flip)
+        y += dy
+        if x >= W or y >= H or x + s.width <= 0 or y + s.height <= 0:
+            return
         if alpha < 1:
             s = s.copy()
             s.putalpha(s.getchannel("A").point(lambda v: round(v * alpha)))
         im.alpha_composite(s, dest=(max(0, x), max(0, y)), source=(max(0, -x), max(0, -y)))
 
     def veil(color, alpha, bottom):
-        if alpha > 0:
+        if alpha > 0 and bottom > 0:
             im.alpha_composite(Image.new("RGBA", (W, bottom), rgb(color) + (round(255 * alpha),)))
 
-    def tile(key, y, alpha=1.0, bottom=None):
+    def tile(key, y, alpha=1.0, bottom=None, dy=oy):
         w, h = meta[key]["w"], meta[key]["h"]
-        for ty in range(y, bottom, h) if bottom else [y]:
+        for ty in range(y, bottom, h) if bottom is not None else [y]:
             for x in range(0, W, w):
-                put(key, x, ty, alpha=alpha)
+                put(key, x, ty, alpha=alpha, dy=dy)
 
     def items(stage):
         for it in scene["items"]:
@@ -180,23 +184,36 @@ def preview(path, a, man, scene, meta, var):
                 continue
             key = (it.get("frames") or [it["sprite"]])[0]
             w, x, anchor = meta[key]["w"], it.get("x", 0), it["anchor"]
+            y = it["y"]
+            if show and show.startswith("cloud:"):
+                y -= math.floor(extra * (1 - y / (sky["horizon"] - meta[key]["h"])) + .5)
+            elif show in ("party", "season:fleetweek"):
+                y -= math.floor(extra / 2 + .5)
             if anchor == "tile":
-                tile(key, it["y"])
+                tile(key, y)
             else:
-                put(key, {"left": x, "right": W - x - w, "center": mid + x}[anchor], it["y"], it.get("flip"))
+                put(key, {"left": x, "right": W - x - w, "center": mid + x}[anchor], y, it.get("flip"))
 
     n = len(sky["bands"][ph])
     for i, col in enumerate(sky["bands"][ph]):
         y0, y1 = sky["horizon"] * i // n, sky["horizon"] * (i + 1) // n
-        im.paste(rgb(col) + (255,), (0, y0, W, y1))
-    if ph in ("night", "dusk", "dawn"):
+        top, bottom = max(0, 0 if i == 0 else y0 + oy), min(H, y1 + oy)
+        if bottom > top:
+            im.paste(rgb(col) + (255,), (0, top, W, bottom))
+    star_bottom = max(0, sky["horizon"] + oy)
+    if ph in ("night", "dusk", "dawn") and a.cloud < 1 and star_bottom > 0:
+        below_stars = im.crop((0, star_bottom, W, H))
         for key in ("stars", "stars-tw.a", "stars-tw.b"):
-            tile(key, 0, alpha=1 - a.cloud)
+            w, h = meta[key]["w"], meta[key]["h"]
+            for row, y in enumerate(range(0, star_bottom, h)):
+                for x in range(-((row * 73) % w), W, w):
+                    put(key, x, y, alpha=1 - a.cloud, dy=0)
+        im.paste(below_stars, (0, star_bottom))
     t = {"day": 0.35, "golden": 0.9, "dusk": 0.3, "night": 0.3, "dawn": 0.9}[ph]
     orb = "sun" if ph in ("day", "golden") else "moon.3"
     if not (a.cloud >= 0.75 or a.fog >= 0.5 or a.rain > 0):
         put(orb, round(W * (0.08 + 0.84 * t) - meta[orb]["w"] / 2),
-            round(sky["horizon"] - 6 - math.sin(math.pi * t) * sky["sunArc"] - meta[orb]["h"] / 2))
+            round(sky["horizon"] - 6 - math.sin(math.pi * t) * (sky["sunArc"] + extra) - meta[orb]["h"] / 2))
     items("far")
     if a.fog > 0:                                                      # the far bank; everything else is in front
         tile("fog", sky["fogY"], alpha=min(1, a.fog * 1.1))
@@ -228,7 +245,7 @@ def preview(path, a, man, scene, meta, var):
         if balloon:                                                    # above the cab, tail pointing down at it
             put(f"balloon.{balloon}", x + ln - 6, y - (meta[f"balloon.{balloon}"]["h"] + 1))
         fill = {"alert": "#b3261e", "parcel": "#1f7a3f"}.get(balloon, "#0a0c14")
-        texts.append((name, x + ln / 2, y - 9, fill, "#ffffff", None))
+        texts.append((name, x + ln / 2, y - 9 + oy, fill, "#ffffff", None))
     items("platform")
     items("fore")
     put("clock-h.10", mid + c["clock"]["x"], c["clock"]["y"])
@@ -237,26 +254,31 @@ def preview(path, a, man, scene, meta, var):
     if a.coconut == "nap":
         put("zzz.b", mid + c["zzz"]["x"], c["zzz"]["y"])
 
-    rb = sky["rainBottom"]                                             # weather covers both street levels, not the subway
+    rb = max(0, sky["rainBottom"] + oy)                                # weather covers both street levels, not the subway
     dry = im.crop((0, rb, W, H))
     veil("#8a93a5", max(0, a.cloud - 0.5) * 0.6, rb)
     if a.low > 0:
+        cap_bottom = max(0, sky["lowY"] + oy)
+        if cap_bottom:
+            below_cap = im.crop((0, cap_bottom, W, H))
+            tile("lowcloud-cap", 0, alpha=min(0.5, a.low), bottom=cap_bottom, dy=0)
+            im.paste(below_cap, (0, cap_bottom))
         tile("lowcloud", sky["lowY"], alpha=min(0.5, a.low))
     if a.fog > 0:
         tile("fogfront", sky["fogFrontY"], alpha=min(0.45, a.fog * 0.5))
         veil("#dfe6ee", a.fog * 0.15, rb)
     if a.rain > 0:
         wet = min(0.95, 0.55 + 0.4 * a.rain)
-        tile("rain.a", 0, alpha=wet, bottom=rb)
+        tile("rain.a", 0, alpha=wet, bottom=rb, dy=0)
         for y in sky["splash"]:
-            tile("splash.a", y, alpha=wet)
+            tile("splash.a", y + oy, alpha=wet, dy=0)
     im.paste(dry, (0, rb))
     rows = [("MISSION", "ON TIME", "#ffb000"), ("SUNSET", "DELAYED 4m", "#ff4b3e"), ("MARINA", "ARRIVED 2m", "#4be07a")], \
            [("CASTRO", "IN YARD", "#6b7280"), ("HAIGHT", "ON TIME", "#ffb000"), ("PRESIDIO", "ON TIME", "#ffb000")]
     for b, side in zip(c["boards"], rows):
-        im.paste(rgb("#0d0f14") + (255,), (mid + b["x"], b["y"], mid + b["x"] + b["w"], b["y"] + b["h"]))
+        im.paste(rgb("#0d0f14") + (255,), (mid + b["x"], b["y"] + oy, mid + b["x"] + b["w"], b["y"] + b["h"] + oy))
         for i, (nm, tx, col) in enumerate(side):
-            y = b["y"] + b["h"] * i / 3
+            y = b["y"] + oy + b["h"] * i / 3
             texts.append((nm, mid + b["x"] + 1.5, y, None, col, "l"))
             texts.append((tx, mid + b["x"] + b["w"] - 1.5, y, None, col, "r"))
 
@@ -330,11 +352,14 @@ def main():
     ap.add_argument("--season")
     ap.add_argument("--party", action="store_true")
     ap.add_argument("--width", type=int, default=1146)
+    ap.add_argument("--height", type=int, help="viewport height in art pixels (default: scene height)")
     for w in ("cloud", "fog", "low", "rain"):
         ap.add_argument(f"--{w}", type=float, default=0.34 if w == "cloud" else 0)
     ap.add_argument("--coconut", default="flag", choices=["nap", "sit", "flag"])
     ap.add_argument("--fleet")
     a = ap.parse_args()
+    if a.height is not None and a.height < 1:
+        ap.error("--height must be positive")
     man = json.loads((ASSETS / "sprites.json").read_text(encoding="utf-8"))
     scene = json.loads((ASSETS / "scene.json").read_text(encoding="utf-8"))
     meta, var = load(man)

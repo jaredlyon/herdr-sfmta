@@ -799,12 +799,13 @@ def sky_bodies():
             c.px(x, y, "#d9d5c0", {"#f4f1e0"})
         return c
     save("moon", [(str(k), moon(k)) for k in range(8)])
-    # the sky runs down to the horizon behind the hills. A third of the stars twinkle, in two groups.
-    r, steady, tw = random.Random(2), Cv(256, 52), [Cv(256, 52), Cv(256, 52)]
-    for i in range(100):
-        y = min(r.randrange(50), r.randrange(50))
+    # Uniform density makes the field repeat vertically without the old top-heavy belts. A third twinkle.
+    width, height = 256, 128
+    r, steady, tw = random.Random(2), Cv(width, height), [Cv(width, height), Cv(width, height)]
+    for i, point in enumerate(r.sample(range(width * height), round(100 * height / 52))):
+        y, x = divmod(point, width)
         st = tw[i % 2] if i % 3 == 0 else steady
-        st.px(r.randrange(256), y, "#ffffff" if r.random() < .2 else "#cfd6ff" if r.random() < .6 else "#8f9bd0")
+        st.px(x, y, "#ffffff" if r.random() < .2 else "#cfd6ff" if r.random() < .6 else "#8f9bd0")
     save("stars", steady)
     save("stars-tw", list(zip("ab", tw)))
 
@@ -863,6 +864,9 @@ def weather():
     for x in range(W):
         lc.px(x, lc.bottom(x), "#a3adbf"); lc.px(x, lc.bottom(x) - 1, "#b3bccb")
     save("lowcloud", lc, phased=True)
+    cap = Cv(W, 16)                                                   # ceiling texture without the scalloped underside
+    cap.blit(lc, 0, 0)
+    save("lowcloud-cap", cap, phased=True)
 
     def rain(sx, sy):
         r, c = random.Random(3), Cv(128, 64)

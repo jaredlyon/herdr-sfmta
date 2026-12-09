@@ -26,13 +26,13 @@ const dip = (el, period) => el.opacity(0).loop("opacity", { from: 8 * (1 - perio
 
 export function scene(v, c) {
   const { P, W, H, phase, weather: wx } = c;
-  const oy = H - SCENE.h;
+  const oy = H - SCENE.h, extra = Math.max(0, oy);
   const mid = Math.floor(W / 2);
   const { sky, center } = SCENE;
   const lit = ["dusk", "night", "dawn"].includes(phase); // windows, lamps and bridge lights are on
-  const box = (x, y, w, h) => div().absolute().left(x * P).top((y + oy) * P).w(w * P).h(h * P);
+  const box = (x, y, w, h, dy = oy) => div().absolute().left(x * P).top((y + dy) * P).w(w * P).h(h * P);
   const img = (key, x, y, flip, dy = oy) => image(file(key, flip, phase)).absolute().left(x * P).top((y + dy) * P).w(SPRITES[key].w * P).h(SPRITES[key].h * P);
-  const veil = (color, alpha, bottom) => (alpha > 0 ? [box(0, 0, W, bottom).bg(color).opacity(alpha)] : []);
+  const veil = (color, alpha, bottom) => (alpha > 0 && bottom > 0 ? [box(0, 0, W, bottom, 0).bg(color).opacity(alpha)] : []);
   // `dy` 0 places the tiles inside a container that already sits at the scene's top
   const tile = (key, y, bottom, dy = oy, width = W) => {
     const { w, h } = SPRITES[key];
@@ -58,18 +58,21 @@ export function scene(v, c) {
     const x = it.x ?? 0;
     const left = { left: x, right: W - x - SPRITES[keys[0]].w, center: mid + x }[it.anchor];
     const tiled = it.anchor === "tile";
+    let y = it.y;
+    if (it.show?.startsWith("cloud:")) y -= Math.round(extra * (1 - y / (sky.horizon - SPRITES[keys[0]].h)));
+    else if (it.show === "party" || it.show === "season:fleetweek") y -= Math.round(extra / 2);
     // One element per animated frame (a tiled frame animates with a single loop). Its id keeps the loop
     // running when other elements come and go, or the phase changes the picture.
-    const one = (k, i = 0) => (tiled ? div().absolute().size_full().children(tile(k, it.y)) : div().absolute().size_full().child(img(k, left, it.y, it.flip))).id(`it:${n}:${i}`);
+    const one = (k, i = 0) => (tiled ? div().absolute().size_full().children(tile(k, y)) : div().absolute().size_full().child(img(k, left, y, it.flip))).id(`it:${n}:${i}`);
     if (it.frames && !(it.animate === "lit" && !lit)) {
       const ms = it.frameMs ?? 400;
       // one number: the two frames take turns. Two numbers: each frame comes and goes at its own pace.
       return keys.map((k, i) => (Array.isArray(ms) ? blink(one(k, i), ms[i], false) : blink(one(k, i), ms, i === 1)));
     }
-    if (tiled) return tile(keys[0], it.y);
+    if (tiled) return tile(keys[0], y);
     if (it.pulse) return [one(keys[0]).loop("opacity", { from: 0.15, to: 1, period: it.pulse })];
     if (it.dip) return [dip(one(keys[0]), it.dip)];
-    return [img(keys[0], left, it.y, it.flip)];
+    return [img(keys[0], left, y, it.flip)];
   });
 
   const els = [];
@@ -78,20 +81,29 @@ export function scene(v, c) {
   // 1. Sky bands.
   const bands = sky.bands[phase];
   bands.forEach((col, i) => {
-    const y0 = Math.floor((sky.horizon * i) / bands.length), y1 = Math.floor((sky.horizon * (i + 1)) / bands.length);
+    const y0 = i === 0 ? -extra : Math.floor((sky.horizon * i) / bands.length), y1 = Math.floor((sky.horizon * (i + 1)) / bands.length);
     push(box(0, y0, W, y1 - y0).bg(col));
   });
   // 2. Stars (a third of them twinkle, in two groups), sun, moon.
-  if (lit && wx.cloud < 1) {
-    const twinkle = (k, period) => div().id(`stars:${k}`).absolute().size_full().children(tile(`stars-tw.${k}`, 0)).loop("opacity", { from: 0.15, to: 1, period });
-    push(div().absolute().size_full().opacity(1 - wx.cloud).children([...tile("stars", 0), twinkle("a", 2600), twinkle("b", 3700)]));
+  const starBottom = Math.max(0, sky.horizon + oy);
+  if (lit && wx.cloud < 1 && starBottom > 0) {
+    const keys = ["stars", "stars-tw.a", "stars-tw.b"], layers = keys.map(() => []);
+    const { w, h } = SPRITES.stars;
+    for (let y = 0, row = 0; y < starBottom; y += h, row++) {
+      for (let x = -((row * 73) % w); x < W; x += w) {
+        keys.forEach((key, i) => layers[i].push(img(key, x, y, false, 0)));
+      }
+    }
+    const twinkle = (k, tiles, period) => div().id(`stars:${k}`).absolute().size_full().children(tiles).loop("opacity", { from: 0.15, to: 1, period });
+    push(box(0, 0, W, starBottom, 0).overflow_hidden().opacity(1 - wx.cloud)
+      .children([...layers[0], twinkle("a", layers[1], 2600), twinkle("b", layers[2], 3700)]));
   }
   if (!(wx.cloud >= 0.75 || wx.fog >= 0.5 || wx.rain > 0)) {
     const day = c.light.sun > 0 && c.light.sun < 1;
     const key = day ? "sun" : `moon.${c.light.moon}`;
     const t = day ? c.light.sun : c.light.nightFrac;
     const { w, h } = SPRITES[key];
-    push(img(key, Math.round(W * (0.08 + 0.84 * t) - w / 2), Math.round(sky.horizon - 6 - Math.sin(Math.PI * t) * sky.sunArc - h / 2)));
+    push(img(key, Math.round(W * (0.08 + 0.84 * t) - w / 2), Math.round(sky.horizon - 6 - Math.sin(Math.PI * t) * (sky.sunArc + extra) - h / 2)));
   }
   // 3. Far scenery, then the lights on Salesforce Tower's crown.
   push(items("far"));
@@ -126,11 +138,17 @@ export function scene(v, c) {
     .on_click(() => c.ui.onCoconut()).child(image(file(ck, false, phase)).size_full()));
   if (v.coconut === "nap") push(["a", "b"].map((k, i) => blink(img(`zzz.${k}`, mid + center.zzz.x, center.zzz.y), 600, i === 1)));
   // 10. Weather, in front of both street levels, trains and tags included (the subway stays dry).
-  const rb = sky.rainBottom;
+  const rb = Math.max(0, sky.rainBottom + oy);
   push(veil("#8a93a5", Math.max(0, wx.cloud - 0.5) * 0.6, rb));
   push(veil("#b5651d", wx.smoke * 0.3, rb));
   push(veil("#d9c9a8", wx.haze * 0.25, rb));
-  if (wx.low > 0) push(div().absolute().size_full().opacity(Math.min(0.5, wx.low)).children(tile("lowcloud", sky.lowY)));
+  if (wx.low > 0) {
+    const cap = Math.max(0, sky.lowY + oy);
+    push(div().absolute().size_full().opacity(Math.min(0.5, wx.low)).children([
+      ...(cap > 0 ? [box(0, 0, W, cap, 0).overflow_hidden().children(tile("lowcloud-cap", 0, cap, 0))] : []),
+      ...tile("lowcloud", sky.lowY),
+    ]));
+  }
   if (wx.fog > 0) {
     // capped so the name tags under the wisps stay readable
     let wisps = div().absolute().left(0).top(0).w((W + 32) * P).h(H * P).opacity(Math.min(0.45, wx.fog * 0.5))
@@ -139,16 +157,16 @@ export function scene(v, c) {
     push(wisps);
     push(veil("#dfe6ee", wx.fog * 0.15, rb));
   }
-  if (wx.rain > 0) {
+  if (wx.rain > 0 && rb > 0) {
     // each blinking layer holds its rain and its splashes on the deck and the street: two loops in all
     const layer = (ab, second) => blink(div().absolute().size_full()
-      .children([...tile(`rain.${ab}`, 0, rb, 0), ...sky.splash.flatMap((y) => tile(`splash.${ab}`, y, undefined, 0))]), 140, second);
-    push(box(0, 0, W, rb).overflow_hidden().opacity(Math.min(0.95, (wx.kind === "drizzle" ? 0.35 : 0.55) + 0.4 * wx.rain))
+      .children([...tile(`rain.${ab}`, 0, rb, 0), ...sky.splash.flatMap((y) => tile(`splash.${ab}`, y + oy, undefined, 0))]), 140, second);
+    push(box(0, 0, W, rb, 0).overflow_hidden().opacity(Math.min(0.95, (wx.kind === "drizzle" ? 0.35 : 0.55) + 0.4 * wx.rain))
       .children([layer("a", false), layer("b", true)]));
   }
-  if (wx.thunder) {
+  if (wx.thunder && rb > 0) {
     push(veil("#1a1f33", 0.25, rb));
-    push(box(0, 0, W, rb).bg("#ffffff").loop("opacity", { from: 0, to: 0.45, period: 3800, easing: "ease-in" }));
+    push(box(0, 0, W, rb, 0).bg("#ffffff").loop("opacity", { from: 0, to: 0.45, period: 3800, easing: "ease-in" }));
   }
   // 11. Station signs.
   v.signs.forEach((name, i) => {

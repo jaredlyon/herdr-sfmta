@@ -1,8 +1,21 @@
 // Where each train lives: its line, half of the strip, and stops. Pure.
 // Within each line and half, ranks run out from the station; input order breaks ties.
 // Every train faces and runs left to right, so each half reads yard/station, signal, station/yard from the left.
+import { SCENE } from "./art.gen.js";
 
 export const YARD_INSET = 4, STATION_GAP = 20, SIGNAL_AT = 0.55, OFFSCREEN = 8;
+
+// Art pixel size in host units, and the whole-art-pixel viewport it exposes.
+export function viewport({ width, height }, zoom, displayScale, mode = "auto", pixels = "3") {
+  if (mode === "fit") {
+    const P = height / SCENE.h;
+    return { P, W: Math.floor(width / P), H: SCENE.h };
+  }
+  const k = mode === "fixed" ? Number(pixels)
+    : Math.max(1, Math.floor(height * zoom * displayScale / SCENE.h + 0.02));
+  const P = k / (displayScale * zoom);
+  return { P, W: Math.floor(width / P), H: Math.floor(height / P) };
+}
 
 // placed: [{ address, line, half, rank }] -> Map(address -> { line, half, depth, count })
 export function slots(placed) {

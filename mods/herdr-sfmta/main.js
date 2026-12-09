@@ -12,6 +12,7 @@ import { nightOf } from "./crown.js";
 import { demoSnapshot, demoNextChange } from "./demo.js";
 import { sfClock } from "./sftime.js";
 import { assign, cleanPins, countHelpers } from "./placement.js";
+import { viewport } from "./layout.js";
 import { LIVERIES } from "./livery.js";
 import { SCENE } from "./art.gen.js";
 
@@ -77,7 +78,7 @@ export default class SFMTA extends View {
 
   opts() {
     const o = layoutOptions();
-    return { levels: o.levels ?? "spread", scope: o.scope ?? "all", display_scale: o.display_scale ?? "auto", bell: o.bell ?? true, weather: o.weather ?? true };
+    return { levels: o.levels ?? "spread", scope: o.scope ?? "all", display_scale: o.display_scale ?? "auto", scene_scale: o.scene_scale ?? "auto", pixel_scale: o.pixel_scale ?? "3", bell: o.bell ?? true, weather: o.weather ?? true };
   }
 
   refreshWeather(cx) {
@@ -159,9 +160,7 @@ export default class SFMTA extends View {
       });
     if (!this.size) return root;
     const ds = o.display_scale === "auto" ? (hostWindow()?.platform === "macos" ? 2 : 1) : Number(o.display_scale) / 100;
-    const k = Math.max(1, Math.floor((this.size.height * this.zoom * ds) / SCENE.h + 0.02));
-    const P = k / (ds * this.zoom);
-    const W = Math.floor(this.size.width / P), H = Math.floor(this.size.height / P);
+    const { P, W, H } = viewport(this.size, this.zoom, ds, o.scene_scale, o.pixel_scale);
     const snap = this.demo ? demoSnapshot(now - this.t0, this.t0, this.demo) : this.snapshot(o);
     let agents = snap.agents;
     if (this.demo) {
