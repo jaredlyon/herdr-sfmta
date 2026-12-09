@@ -1464,8 +1464,8 @@
     },
     "waymo": {
       "file": "waymo.png",
-      "w": 26,
-      "h": 13,
+      "w": 32,
+      "h": 20,
       "phased": true
     },
     "ferry-wing": {

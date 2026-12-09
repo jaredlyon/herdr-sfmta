@@ -1043,8 +1043,8 @@
     {
       "sprite": "waymo",
       "anchor": "left",
-      "x": 244,
-      "y": 71,
+      "x": 238,
+      "y": 64,
       "stage": "back"
     },
     {

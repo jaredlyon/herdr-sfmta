@@ -1369,14 +1369,33 @@ def street_props():
     c.rect(2, 3, 1, 13, "#3a4258"); c.rect(1, 15, 3, 2, "#3a4258"); c.rect(0, 0, 5, 1, "#3a4258"); c.rect(1, 1, 3, 2, LAMP); c.px(2, 3, "#59627c")
     save("lamp", c, phased=True)
 
-    c = Cv(28, 13)                                                    # parked Waymo
-    c.rect(2, 6, 24, 5, "#f1f3f6"); c.rect(2, 9, 24, 2, "#cdd3dd")
-    c.poly([(6, 6), (9, 2), (19, 2), (23, 6)], "#f1f3f6"); c.poly([(8, 6), (10, 3), (18, 3), (21, 6)], "#22304a"); c.rect(14, 3, 1, 3, "#f1f3f6")
-    c.rect(11, 0, 5, 2, "#3a4258"); c.rect(12, 0, 3, 1, "#59627c"); c.px(13, 0, GLINT)
-    c.px(25, 6, "#3a4258"); c.px(2, 6, "#3a4258"); c.px(25, 8, "#dff1ff"); c.px(2, 8, "#e2463f")
-    for wx in (8, 21):
-        c.ell(wx, 10.5, 2.2, 2.2, "#2a2d40"); c.px(wx - 1, 10, "#8e96aa")
+    c = Cv(34, 20)                                                    # parked Waymo Jaguar I-Pace: roof sensor dome, fender pod
+    c.stamp(1, 1, WAYMO, WAYMO_PAL)
     save("waymo", c.outline(), phased=True, trim=True)
+
+
+WAYMO_PAL = {"W": "#f1f3f6", "w": "#cdd3dd", "v": "#e2e6ec", "K": "#1c2233", "k": "#2a2d40", "c": "#3d4458", "s": "#3a4a6a",
+             "G": "#22304a", "B": "#35a0f0", "r": "#e2463f", "h": "#dff1ff", "t": "#262a3a", "n": "#8e96aa"}
+WAYMO = [                                                             # faces right; lidar cap, blue-banded dome, saucer
+    "..............vWWv..............",
+    "..............KssK..............",
+    "............KKsKKsKK............",
+    "...........BBBBBBBBBB...........",
+    "......vWWWWWWWWWWWWWWWKsKsKv....",
+    ".......wwwwwwwwwwwwwwwwKKKw.....",
+    ".......vWWWWWWWWWWWWWWv.........",
+    "......vWWGGGGGKGGGGGGGGv........",
+    ".....vWWGGGGGGKGGGGGGGGGv.......",
+    "....vWWWGGGGGGKGGGGGGGGGGv.vWK..",
+    "...WWWWWWWWWWWWWWWWWWWWWWWWWWWv.",
+    "..rWWWWWWWWWWWWWWWWWWWWWWWWWWWWh",
+    "..KWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "..KWWWWtttWWWWWWWWWWWWWtttWWWWWK",
+    "...wKKtkkktKKKKKKKKKKKtkkktKKwK.",
+    "......tknkt...........tknkt.....",
+    "......tkkkt...........tkkkt.....",
+    ".......ttt.............ttt......",
+]
 
 
 BOARD_H = 18                                                         # three rows of 6: room under the bottom row's text
@@ -1644,7 +1663,7 @@ def scene():
              it("tree.parrots", "left", 278, on("tree.parrots", 1), "back"),
              it("tree.plain", "right", 150, on("tree.plain", 1), "back"),
              it("tree.plain", "right", 262, on("tree.plain", 1), "back"),
-             it("waymo", "left", 244, on("waymo", 1), "back")]
+             it("waymo", "left", 238, on("waymo", 1), "back")]
     back += [it("barn-cable", "left", 0, under, "back"),
              it("barn-streetcar", "right", 0, under, "back"),
              it("shed", "left", 2, on("shed", 0), "back"),
